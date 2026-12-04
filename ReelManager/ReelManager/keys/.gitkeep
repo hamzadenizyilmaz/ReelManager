@@ -1,0 +1,2 @@
+# This directory stores Data Protection and runtime signing keys outside Git.
+# Never commit actual key files.

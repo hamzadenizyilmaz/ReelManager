@@ -1,0 +1,112 @@
+<svg width="1140" height="316" viewBox="0 0 1140 316" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="arch-title">
+  <title id="arch-title">ReelManager v4.5.0 System Architecture</title>
+  <defs>
+    <clipPath id="dbCardClip">
+      <rect x="876" y="48" width="248" height="220" rx="16"/>
+    </clipPath>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&amp;display=swap');
+      .card      { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1.5; }
+      .core-card { fill: #1C3934; stroke: #29524B; stroke-width: 1.5; }
+      .db-card   { fill: #FFFFFF; stroke: #CBD5E1; stroke-width: 1.5; }
+      .pill      { fill: #F8FAFC; stroke: #E2E8F0; stroke-width: 1; }
+      .core-pill { fill: #254B45; }
+      .dal-pill  { fill: #142925; stroke: #35665E; stroke-width: 1.2; }
+      .t-title   { font-family: 'Ubuntu', sans-serif; font-weight: 700; font-size: 14.5px; fill: #0F172A; }
+      .t-sub     { font-family: 'Ubuntu', sans-serif; font-weight: 400; font-size: 11.5px; fill: #64748B; }
+      .t-ctitle  { font-family: 'Ubuntu', sans-serif; font-weight: 700; font-size: 16px; fill: #FAF7F1; }
+      .t-csub    { font-family: 'Ubuntu', sans-serif; font-weight: 400; font-size: 11.5px; fill: #CBD5E1; }
+      .t-phead   { font-family: 'Ubuntu', sans-serif; font-weight: 700; font-size: 12.5px; fill: #FAF7F1; }
+      .t-psub    { font-family: 'Ubuntu', sans-serif; font-weight: 400; font-size: 11px; fill: #B8C9C4; }
+      .t-tag     { font-family: 'Ubuntu', sans-serif; font-weight: 500; font-size: 11px; fill: #475569; letter-spacing: 0.3px; }
+      .line-base { stroke: #CBD5E1; stroke-width: 1.75; stroke-linecap: round; fill: none; }
+      .line-anim { stroke: #0F766E; stroke-width: 2.2; stroke-linecap: round; fill: none; stroke-dasharray: 10 110; animation: pulseFlow 3.2s linear infinite; }
+      .line-db   { stroke: #A0182C; stroke-width: 2.2; stroke-linecap: round; fill: none; stroke-dasharray: 12 96; animation: pulseFlow 2.6s linear infinite; }
+      @keyframes pulseFlow { from { stroke-dashoffset: 120; } to { stroke-dashoffset: 0; } }
+      @media (prefers-color-scheme: dark) {
+        .card, .db-card { fill: #161B22; stroke: #30363D; }
+        .pill { fill: #0D1117; stroke: #30363D; }
+        .t-title { fill: #F0F6FC; }
+        .t-sub, .t-tag { fill: #8B949E; }
+        .line-base { stroke: #30363D; }
+      }
+    </style>
+  </defs>
+
+  <!-- Client Tier -->
+  <rect x="16" y="28" width="228" height="74" rx="12" class="card"/>
+  <circle cx="42" cy="65" r="5.5" fill="#0F766E"/>
+  <text x="58" y="60" class="t-title">Web Application</text>
+  <text x="58" y="79" class="t-sub">React 19, TypeScript, Tailwind</text>
+
+  <rect x="16" y="121" width="228" height="74" rx="12" class="card"/>
+  <circle cx="42" cy="158" r="5.5" fill="#1C3934"/>
+  <text x="58" y="153" class="t-title">Desktop Client</text>
+  <text x="58" y="172" class="t-sub">Electron 45 (Local &amp; Remote)</text>
+
+  <rect x="16" y="214" width="228" height="74" rx="12" class="card"/>
+  <circle cx="42" cy="251" r="5.5" fill="#475569"/>
+  <text x="58" y="246" class="t-title">CLI Tool</text>
+  <text x="58" y="265" class="t-sub">.NET 10 Operations &amp; API</text>
+
+  <!-- Connectors: Clients to Core -->
+  <path d="M 244 65 H 296 Q 308 65 308 77 V 146 Q 308 158 320 158 H 358" class="line-base"/>
+  <path d="M 244 158 H 358" class="line-base"/>
+  <path d="M 244 251 H 296 Q 308 251 308 239 V 170 Q 308 158 320 158 H 358" class="line-base"/>
+
+  <path d="M 244 65 H 296 Q 308 65 308 77 V 146 Q 308 158 320 158 H 358" class="line-anim"/>
+  <path d="M 244 158 H 358" class="line-anim"/>
+  <path d="M 244 251 H 296 Q 308 251 308 239 V 170 Q 308 158 320 158 H 358" class="line-anim"/>
+
+  <rect x="268" y="130" width="72" height="20" rx="6" class="pill"/>
+  <text x="304" y="144" text-anchor="middle" class="t-tag">HTTPS /api</text>
+
+  <!-- Modular Monolith Core -->
+  <rect x="358" y="20" width="430" height="276" rx="16" class="core-card"/>
+  <text x="573" y="52" text-anchor="middle" class="t-ctitle">ReelManager Core (.NET 10 Modular Monolith)</text>
+  <text x="573" y="71" text-anchor="middle" class="t-csub">Single Solution  ·  Single C# Project  ·  Single appsettings.json</text>
+
+  <rect x="380" y="90" width="187" height="54" rx="10" class="core-pill"/>
+  <text x="473.5" y="113" text-anchor="middle" class="t-phead">Security &amp; Auth</text>
+  <text x="473.5" y="131" text-anchor="middle" class="t-psub">Cookies, JWT, MFA, RBAC</text>
+
+  <rect x="579" y="90" width="187" height="54" rx="10" class="core-pill"/>
+  <text x="672.5" y="113" text-anchor="middle" class="t-phead">Inventory &amp; Reels</text>
+  <text x="672.5" y="131" text-anchor="middle" class="t-psub">Lineage, Splits, Concurrency</text>
+
+  <rect x="380" y="154" width="187" height="54" rx="10" class="core-pill"/>
+  <text x="473.5" y="177" text-anchor="middle" class="t-phead">BOM &amp; Production</text>
+  <text x="473.5" y="195" text-anchor="middle" class="t-psub">Revisions, Shortages, Orders</text>
+
+  <rect x="579" y="154" width="187" height="54" rx="10" class="core-pill"/>
+  <text x="672.5" y="177" text-anchor="middle" class="t-phead">Procurement &amp; Tools</text>
+  <text x="672.5" y="195" text-anchor="middle" class="t-psub">PO, ZPL Labels, SignalR</text>
+
+  <!-- Data Access Layer Box (2 clean centered lines, generous margins) -->
+  <rect x="380" y="220" width="386" height="56" rx="10" class="dal-pill"/>
+  <text x="573" y="243" text-anchor="middle" class="t-phead">Data Access Layer</text>
+  <text x="573" y="261" text-anchor="middle" class="t-psub">Microsoft.Data.SqlClient  ·  Dapper  ·  ADO.NET</text>
+
+  <!-- Connector: Core to SQL Server -->
+  <path d="M 788 158 H 876" class="line-base"/>
+  <path d="M 788 158 H 876" class="line-db"/>
+  <rect x="800" y="130" width="64" height="20" rx="6" class="pill"/>
+  <text x="832" y="144" text-anchor="middle" class="t-tag">T-SQL</text>
+
+  <!-- Microsoft SQL Server Tier (with clean clipped top bar) -->
+  <rect x="876" y="48" width="248" height="220" rx="16" class="db-card"/>
+  <g clip-path="url(#dbCardClip)">
+    <rect x="876" y="48" width="248" height="6" fill="#A0182C"/>
+  </g>
+  <text x="1000" y="86" text-anchor="middle" class="t-title">Microsoft SQL Server</text>
+  <text x="1000" y="105" text-anchor="middle" class="t-sub">2022 / 2025 / Express / LocalDB</text>
+
+  <rect x="896" y="124" width="208" height="32" rx="8" class="pill"/>
+  <text x="1000" y="144" text-anchor="middle" class="t-sub">Versioned T-SQL Schema</text>
+
+  <rect x="896" y="164" width="208" height="32" rx="8" class="pill"/>
+  <text x="1000" y="184" text-anchor="middle" class="t-sub">sp_getapplock Migrations</text>
+
+  <rect x="896" y="204" width="208" height="32" rx="8" class="pill"/>
+  <text x="1000" y="224" text-anchor="middle" class="t-sub">Native Backup &amp; DBCC CHECKDB</text>
+</svg>

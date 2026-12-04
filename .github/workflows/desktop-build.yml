@@ -1,0 +1,54 @@
+name: Desktop Build (Electron + Bundled .NET 10 Backend)
+
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - 'v*'
+
+jobs:
+  build-desktop:
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - os: windows-latest
+            rid: win-x64
+            target: --win
+          - os: ubuntu-latest
+            rid: linux-x64
+            target: --linux
+          - os: macos-latest
+            rid: osx-arm64
+            target: --mac
+    runs-on: ${{ matrix.os }}
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+
+      - name: Build Web ClientApp into wwwroot
+        working-directory: ReelManager/ReelManager/ClientApp
+        run: npm ci && npm run build
+
+      - name: Publish Self-Contained .NET 10 Backend
+        run: dotnet publish ReelManager/ReelManager/ReelManager.csproj -c Release -r ${{ matrix.rid }} --self-contained true -p:SkipClientBuild=true -o ReelManagerDeskop/ReelManagerDeskop/build/backend
+
+      - name: Build & Package Electron Desktop
+        working-directory: ReelManagerDeskop/ReelManagerDeskop
+        run: |
+          npm ci
+          npm run build
+          npx electron-builder ${{ matrix.target }} --publish never
+
+      - name: Upload Desktop Installers
+        uses: actions/upload-artifact@v4
+        with:
+          name: desktop-${{ matrix.rid }}
+          path: ReelManagerDeskop/ReelManagerDeskop/release/*

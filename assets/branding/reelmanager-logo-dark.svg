@@ -1,0 +1,36 @@
+<svg width="560" height="128" viewBox="0 0 560 128" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="rm-logo-dark-title">
+  <title id="rm-logo-dark-title">ReelManager</title>
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&amp;display=swap');
+      .rm-word-bold { font-family: 'Ubuntu', sans-serif; font-weight: 700; font-size: 52px; fill: #FFFFFF; letter-spacing: -1px; }
+      .rm-word-reg  { font-family: 'Ubuntu', sans-serif; font-weight: 400; font-size: 52px; fill: #CBD5E1; letter-spacing: -0.8px; }
+      .rm-sub       { font-family: 'Ubuntu', sans-serif; font-weight: 500; font-size: 13px; fill: #94A3B8; letter-spacing: 1.6px; }
+      .rm-hub-spin  { transform-origin: 64px 64px; animation: rmSpin 28s linear infinite; }
+      @keyframes rmSpin { from { transform: rotate(0deg); } to { transform: rotate(360deg); } }
+    </style>
+    <linearGradient id="rmMarkGradDark" x1="12" y1="12" x2="116" y2="116" gradientUnits="userSpaceOnUse">
+      <stop offset="0" stop-color="#1C3934"/>
+      <stop offset="1" stop-color="#0F766E"/>
+    </linearGradient>
+  </defs>
+
+  <g id="Mark">
+    <rect x="12" y="12" width="104" height="104" rx="26" fill="url(#rmMarkGradDark)"/>
+    <g class="rm-hub-spin">
+      <circle cx="64" cy="64" r="35" stroke="#FAF7F1" stroke-width="5"/>
+      <circle cx="64" cy="64" r="14" stroke="#FAF7F1" stroke-width="4"/>
+      <line x1="64" y1="29" x2="64" y2="50" stroke="#FAF7F1" stroke-width="4" stroke-linecap="round"/>
+      <line x1="33.7" y1="81.5" x2="51.9" y2="71" stroke="#FAF7F1" stroke-width="4" stroke-linecap="round"/>
+      <line x1="94.3" y1="81.5" x2="76.1" y2="71" stroke="#FAF7F1" stroke-width="4" stroke-linecap="round"/>
+    </g>
+    <circle cx="64" cy="64" r="5" fill="#D4A373"/>
+  </g>
+
+  <g id="Wordmark">
+    <text x="140" y="74">
+      <tspan class="rm-word-bold">Reel</tspan><tspan class="rm-word-reg">Manager</tspan>
+    </text>
+    <text x="143" y="101" class="rm-sub">COMPONENT &amp; REEL PLATFORM</text>
+  </g>
+</svg>

@@ -1,0 +1,83 @@
+name: Official Release Pipeline (MSSQL Exclusive)
+
+on:
+  push:
+    tags:
+      - 'v*.*.*'
+
+jobs:
+  verify-mssql-and-governance:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: "Developer"
+          MSSQL_SA_PASSWORD: "ReelManager_CI_Test!2026"
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Governance & Forbidden DB Audit
+        run: |
+          if grep -E "MySqlConnector|MySql\.Data|Npgsql|Sqlite|EntityFramework|Prisma" ReelManager/ReelManager/ReelManager.csproj; then
+            echo "Forbidden DB driver found!" && exit 1
+          fi
+      - name: Build .NET 10 Release & NuGet Audit
+        run: |
+          dotnet build ReelManager/ReelManager/ReelManager.csproj -c Release -p:SkipClientBuild=true
+          dotnet list ReelManager/ReelManager/ReelManager.csproj package --vulnerable --include-transitive
+      - name: Live SQL Server 2022 Install & Schema Verification
+        run: |
+          sleep 15
+          echo "ReelManager_Admin!2026" | dotnet ReelManager/ReelManager/bin/Release/net10.0/ReelManager.dll install \
+            --db-host 127.0.0.1 --db-port 1433 --db-name ReelManager_ReleaseGate \
+            --db-user sa --db-pass "ReelManager_CI_Test!2026" \
+            --db-trust-cert --create-db \
+            --email release@reelmanager.com.tr --username reladmin --password-stdin --json
+          dotnet ReelManager/ReelManager/bin/Release/net10.0/ReelManager.dll database status --json
+      - name: Frontend Audit, Lint, Typecheck & Build
+        working-directory: ReelManager/ReelManager/ClientApp
+        run: npm ci && npm audit --omit=dev && npm run lint && npm run typecheck && npm run build
+
+  package-server:
+    needs: [verify-mssql-and-governance]
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Build Frontend into wwwroot
+        working-directory: ReelManager/ReelManager/ClientApp
+        run: npm ci --no-audit --no-fund && npm run build
+      - name: Publish Framework-Dependent Server Packages (win-x64, linux-x64, linux-arm64, IIS)
+        run: |
+          VER=${GITHUB_REF_NAME#v}
+          dotnet publish ReelManager/ReelManager/ReelManager.csproj -c Release -r win-x64 --no-self-contained -p:SkipClientBuild=true -o release/win-x64
+          dotnet publish ReelManager/ReelManager/ReelManager.csproj -c Release -r linux-x64 --no-self-contained -p:SkipClientBuild=true -o release/linux-x64
+          dotnet publish ReelManager/ReelManager/ReelManager.csproj -c Release -r linux-arm64 --no-self-contained -p:SkipClientBuild=true -o release/linux-arm64
+          dotnet publish ReelManager/ReelManager/ReelManager.csproj -c Release -p:SkipClientBuild=true -o release/iis
+          cp Deploy/IIS/web.config release/iis/web.config
+          tar -czf ReelManager-${VER}-linux-x64.tar.gz -C release/linux-x64 .
+          tar -czf ReelManager-${VER}-linux-arm64.tar.gz -C release/linux-arm64 .
+          (cd release/win-x64 && zip -r ../../ReelManager-${VER}-win-x64.zip .)
+          (cd release/iis && zip -r ../../ReelManager-${VER}-iis.zip .)
+          sha256sum ReelManager-${VER}-*.tar.gz ReelManager-${VER}-*.zip > ReelManager-${VER}-checksums.sha256
+      - uses: actions/upload-artifact@v4
+        with:
+          name: reelmanager-release-artifacts
+          path: |
+            ReelManager-*.tar.gz
+            ReelManager-*.zip
+            ReelManager-*-checksums.sha256

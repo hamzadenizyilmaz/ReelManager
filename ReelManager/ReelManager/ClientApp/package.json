@@ -1,0 +1,35 @@
+{
+  "name": "reelmanager-client",
+  "version": "4.5.0",
+  "private": true,
+  "type": "module",
+  "scripts": {
+    "dev": "vite",
+    "build": "tsc -b && vite build",
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint src",
+    "preview": "vite preview"
+  },
+  "dependencies": {
+    "@tanstack/react-query": "5.62.7",
+    "i18next": "27.2.10",
+    "lucide-react": "0.469.0",
+    "react": "19.0.0",
+    "react-dom": "19.0.0",
+    "react-i18next": "15.4.0",
+    "react-router-dom": "7.18.7",
+    "zustand": "5.0.2"
+  },
+  "devDependencies": {
+    "@eslint/js": "9.21.0",
+    "@tailwindcss/vite": "4.0.9",
+    "@types/react": "19.0.8",
+    "@types/react-dom": "19.0.3",
+    "@vitejs/plugin-react": "4.3.4",
+    "eslint": "9.21.0",
+    "tailwindcss": "4.0.9",
+    "typescript": "5.7.3",
+    "typescript-eslint": "8.25.0",
+    "vite": "6.1.0"
+  }
+}

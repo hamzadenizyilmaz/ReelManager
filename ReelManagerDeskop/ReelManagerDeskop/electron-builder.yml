@@ -1,0 +1,55 @@
+appId: tr.com.reelmanager.desktop
+productName: ReelManager Desktop
+copyright: Copyright © 2026 ReelManager Open Source Project (AGPL-3.0)
+directories:
+  output: release
+  buildResources: resources
+files:
+  - dist/**/*
+  - dist-electron/**/*
+  - package.json
+extraResources:
+  - from: build/backend
+    to: backend
+    filter:
+      - "**/*"
+win:
+  target:
+    - target: nsis
+      arch: [x64]
+    - target: portable
+      arch: [x64]
+    - target: msi
+      arch: [x64]
+  artifactName: ReelManager-Desktop-${version}-win-${arch}-${ext}.${ext}
+msi:
+  oneClick: false
+  perMachine: false
+  artifactName: ReelManager-Desktop-${version}-win-x64.msi
+nsis:
+  oneClick: false
+  allowToChangeInstallationDirectory: true
+  createDesktopShortcut: true
+  createStartMenuShortcut: true
+  artifactName: ReelManager-Desktop-${version}-win-x64-setup.exe
+portable:
+  artifactName: ReelManager-Desktop-${version}-win-x64-portable.exe
+mac:
+  target:
+    - target: dmg
+      arch: [x64, arm64]
+  artifactName: ReelManager-Desktop-${version}-macos-${arch}.dmg
+linux:
+  target:
+    - target: AppImage
+      arch: [x64]
+    - target: deb
+      arch: [x64]
+    - target: rpm
+      arch: [x64]
+  category: Utility
+  artifactName: ReelManager-Desktop-${version}-linux-${arch}.${ext}
+publish:
+  provider: github
+  owner: hamzadenizyilmaz
+  repo: ReelManager

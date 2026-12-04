@@ -1,0 +1,55 @@
+name: CI — Build, Audit & Governance (MSSQL Exclusive)
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  backend-and-governance:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Governance Check (Single appsettings.json & Zero Forbidden DB Drivers)
+        run: |
+          if grep -E "MySqlConnector|MySql\.Data|Npgsql|Sqlite|EntityFramework|Prisma" ReelManager/ReelManager/ReelManager.csproj; then
+            echo "ERROR: Forbidden database driver or ORM found in ReelManager.csproj"
+            exit 1
+          fi
+          EXTRA=$(find ReelManager/ReelManager -maxdepth 1 -name "appsettings.*.json" | wc -l)
+          if [ "$EXTRA" -ne 0 ]; then
+            echo "ERROR: Extra appsettings.*.json files found"
+            exit 1
+          fi
+
+      - name: Restore & Build .NET 10 Release (0 Warnings)
+        run: |
+          dotnet restore ReelManager/ReelManager/ReelManager.csproj
+          dotnet build ReelManager/ReelManager/ReelManager.csproj -c Release -p:SkipClientBuild=true
+
+      - name: NuGet Security Audit
+        run: |
+          dotnet list ReelManager/ReelManager/ReelManager.csproj package --vulnerable --include-transitive
+
+  frontend:
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: ReelManager/ReelManager/ClientApp
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - run: npm ci
+      - run: npm audit --omit=dev
+      - run: npm run lint
+      - run: npm run typecheck
+      - run: npm run build

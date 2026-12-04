@@ -1,0 +1,182 @@
+@import "tailwindcss";
+
+/* ==========================================================================
+   ReelManager 1.0.0 — GIBFramework Ivory Design System Tokens
+   Warm Ivory & Forest (Light) | Warm Espresso (Dark) | WCAG 2.2 AA
+   ========================================================================== */
+:root,
+[data-theme="light"] {
+  --rm-bg: #faf7f1;
+  --rm-surface: #fffdfa;
+  --rm-hover: #f2ebe2;
+  --rm-line: #e6d8ca;
+  --rm-input-border: #cdb5a3;
+  --rm-ink: #181a2f;
+  --rm-muted: #665b59;
+  --rm-primary: #1c3934;
+  --rm-primary-hover: #132b27;
+  --rm-primary-soft: #e2ede8;
+  --rm-active: #a0182c;
+  --rm-rose: #f9edf0;
+  --rm-focus: #22665b;
+  --rm-danger: #b4182d;
+  --rm-danger-hover: #8e1424;
+  --rm-badge-success-fg: #1c3934;
+  --rm-badge-success-bg: #e2ede8;
+  --rm-badge-warn-fg: #74390e;
+  --rm-badge-warn-bg: #faebdf;
+  --rm-badge-danger-fg: #8b1425;
+  --rm-badge-danger-bg: #f9e5ea;
+  --rm-shadow: 0 2px 9px rgb(123 104 84 / 6%);
+  --rm-shadow-lg: 0 18px 25px rgb(38 19 17 / 16%);
+  --rm-radius: 12px;
+  --rm-control-radius: 9px;
+  --rm-font-heading: 'Manrope', system-ui, -apple-system, sans-serif;
+  --rm-font-body: 'DM Sans', system-ui, -apple-system, sans-serif;
+}
+
+[data-theme="dark"] {
+  --rm-bg: #1e1919;
+  --rm-surface: #292121;
+  --rm-hover: #372d2b;
+  --rm-line: #4e413b;
+  --rm-input-border: #8c756a;
+  --rm-ink: #f6eee6;
+  --rm-muted: #c3b5ae;
+  --rm-primary: #2d6a5f;
+  --rm-primary-hover: #24574e;
+  --rm-primary-soft: #213733;
+  --rm-active: #ff9aac;
+  --rm-rose: #492830;
+  --rm-focus: #8bd1bf;
+  --rm-danger: #d9465b;
+  --rm-danger-hover: #b83246;
+  --rm-badge-success-fg: #9ce0cd;
+  --rm-badge-success-bg: #213733;
+  --rm-badge-warn-fg: #f8c694;
+  --rm-badge-warn-bg: #442f1e;
+  --rm-badge-danger-fg: #ff9aac;
+  --rm-badge-danger-bg: #492830;
+  --rm-shadow: 0 2px 12px rgba(0, 0, 0, 0.35);
+  --rm-shadow-lg: 0 20px 36px rgba(0, 0, 0, 0.55);
+}
+
+html, body {
+  margin: 0;
+  padding: 0;
+  background-color: var(--rm-bg);
+  color: var(--rm-ink);
+  font-family: var(--rm-font-body);
+  -webkit-font-smoothing: antialiased;
+  overflow-x: hidden;
+}
+
+h1, h2, h3, h4, .font-heading {
+  font-family: var(--rm-font-heading);
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rm-focus);
+  outline-offset: 2px;
+}
+
+.rm-card {
+  background: var(--rm-surface);
+  border: 1px solid var(--rm-line);
+  border-radius: var(--rm-radius);
+  box-shadow: var(--rm-shadow);
+}
+
+.rm-input {
+  width: 100%;
+  background: var(--rm-surface);
+  color: var(--rm-ink);
+  border: 1px solid var(--rm-input-border);
+  border-radius: var(--rm-control-radius);
+  padding: 0.55rem 0.85rem;
+  font-size: 0.925rem;
+  transition: border-color 140ms ease, box-shadow 140ms ease;
+}
+
+.rm-input:focus {
+  outline: none;
+  border-color: var(--rm-focus);
+  box-shadow: 0 0 0 3px color-mix(in srgb, var(--rm-focus) 20%, transparent);
+}
+
+.rm-btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 0.45rem;
+  border-radius: var(--rm-control-radius);
+  font-weight: 600;
+  font-size: 0.875rem;
+  padding: 0.55rem 1rem;
+  cursor: pointer;
+  transition: background-color 140ms ease, border-color 140ms ease, opacity 140ms ease;
+  border: 1px solid transparent;
+}
+
+.rm-btn:disabled {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.rm-btn-primary {
+  background: var(--rm-primary);
+  color: #ffffff;
+}
+.rm-btn-primary:hover:not(:disabled) {
+  background: var(--rm-primary-hover);
+}
+
+.rm-btn-secondary {
+  background: var(--rm-hover);
+  color: var(--rm-ink);
+  border-color: var(--rm-line);
+}
+.rm-btn-secondary:hover:not(:disabled) {
+  border-color: var(--rm-input-border);
+}
+
+.rm-btn-danger {
+  background: var(--rm-danger);
+  color: #ffffff;
+}
+.rm-btn-danger:hover:not(:disabled) {
+  background: var(--rm-danger-hover);
+}
+
+.rm-table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 0.875rem;
+}
+
+.rm-table thead th {
+  text-align: left;
+  padding: 0.7rem 0.9rem;
+  font-size: 0.75rem;
+  font-weight: 600;
+  text-transform: uppercase;
+  letter-spacing: 0.03em;
+  color: var(--rm-muted);
+  background: var(--rm-hover);
+  border-bottom: 1px solid var(--rm-line);
+  white-space: nowrap;
+}
+
+.rm-table tbody td {
+  padding: 0.75rem 0.9rem;
+  border-bottom: 1px solid var(--rm-line);
+  vertical-align: middle;
+}
+
+.rm-table tbody tr:hover {
+  background: color-mix(in srgb, var(--rm-hover) 55%, transparent);
+}

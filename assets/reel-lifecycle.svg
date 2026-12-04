@@ -1,0 +1,74 @@
+<svg width="1140" height="176" viewBox="0 0 1140 176" fill="none" xmlns="http://www.w3.org/2000/svg" role="img" aria-labelledby="reel-flow-title">
+  <title id="reel-flow-title">Physical Reel Lifecycle &amp; Traceability</title>
+  <defs>
+    <style>
+      @import url('https://fonts.googleapis.com/css2?family=Ubuntu:wght@400;500;700&amp;display=swap');
+      .card      { fill: #FFFFFF; stroke: #E2E8F0; stroke-width: 1.5; }
+      .badge     { fill: #1C3934; }
+      .badge-acc { fill: #A0182C; }
+      .pill      { fill: #F8FAFC; stroke: #E2E8F0; stroke-width: 1; }
+      .t-num     { font-family: 'Ubuntu', sans-serif; font-weight: 700; font-size: 11.5px; fill: #FAF7F1; }
+      .t-title   { font-family: 'Ubuntu', sans-serif; font-weight: 700; font-size: 14.5px; fill: #0F172A; }
+      .t-sub     { font-family: 'Ubuntu', sans-serif; font-weight: 400; font-size: 11.5px; fill: #64748B; }
+      .t-pill    { font-family: 'Ubuntu', sans-serif; font-weight: 500; font-size: 11px; fill: #475569; }
+      .line-base { stroke: #CBD5E1; stroke-width: 1.75; stroke-linecap: round; fill: none; }
+      .line-anim { stroke: #0F766E; stroke-width: 2.2; stroke-linecap: round; fill: none; stroke-dasharray: 8 52; animation: flowStep 2.4s linear infinite; }
+      @keyframes flowStep { from { stroke-dashoffset: 60; } to { stroke-dashoffset: 0; } }
+      @media (prefers-color-scheme: dark) {
+        .card { fill: #161B22; stroke: #30363D; }
+        .pill { fill: #0D1117; stroke: #30363D; }
+        .t-title { fill: #F0F6FC; }
+        .t-sub, .t-pill { fill: #8B949E; }
+        .line-base { stroke: #30363D; }
+      }
+    </style>
+  </defs>
+
+  <!-- Step 1 -->
+  <rect x="16" y="20" width="246" height="136" rx="14" class="card"/>
+  <rect x="34" y="38" width="28" height="22" rx="6" class="badge"/>
+  <text x="48" y="53" text-anchor="middle" class="t-num">01</text>
+  <text x="72" y="54" class="t-title">Goods Receipt</text>
+  <text x="34" y="80" class="t-sub">PO intake, lot &amp; date code</text>
+  <rect x="34" y="102" width="210" height="32" rx="8" class="pill"/>
+  <text x="139" y="122" text-anchor="middle" class="t-pill">Unique QR &amp; Thermal ZPL</text>
+
+  <!-- Connector 1-2 -->
+  <path d="M 262 88 H 302" class="line-base"/>
+  <path d="M 262 88 H 302" class="line-anim"/>
+
+  <!-- Step 2 -->
+  <rect x="302" y="20" width="246" height="136" rx="14" class="card"/>
+  <rect x="320" y="38" width="28" height="22" rx="6" class="badge"/>
+  <text x="334" y="53" text-anchor="middle" class="t-num">02</text>
+  <text x="358" y="54" class="t-title">Storage &amp; MSL</text>
+  <text x="320" y="80" class="t-sub">Zone, Rack, Shelf, Bin tree</text>
+  <rect x="320" y="102" width="210" height="32" rx="8" class="pill"/>
+  <text x="425" y="122" text-anchor="middle" class="t-pill">MSL Floor-Life &amp; Expiry</text>
+
+  <!-- Connector 2-3 -->
+  <path d="M 548 88 H 588" class="line-base"/>
+  <path d="M 548 88 H 588" class="line-anim"/>
+
+  <!-- Step 3 -->
+  <rect x="588" y="20" width="246" height="136" rx="14" class="card"/>
+  <rect x="606" y="38" width="28" height="22" rx="6" class="badge"/>
+  <text x="620" y="53" text-anchor="middle" class="t-num">03</text>
+  <text x="644" y="54" class="t-title">Split &amp; Reserve</text>
+  <text x="606" y="80" class="t-sub">Parent-child split lineage</text>
+  <rect x="606" y="102" width="210" height="32" rx="8" class="pill"/>
+  <text x="711" y="122" text-anchor="middle" class="t-pill">RowVersion Lock Control</text>
+
+  <!-- Connector 3-4 -->
+  <path d="M 834 88 H 874" class="line-base"/>
+  <path d="M 834 88 H 874" class="line-anim"/>
+
+  <!-- Step 4 -->
+  <rect x="874" y="20" width="250" height="136" rx="14" class="card"/>
+  <rect x="892" y="38" width="28" height="22" rx="6" class="badge-acc"/>
+  <text x="906" y="53" text-anchor="middle" class="t-num">04</text>
+  <text x="930" y="54" class="t-title">BOM Consumption</text>
+  <text x="892" y="80" class="t-sub">Atomic SMT line deduction</text>
+  <rect x="892" y="102" width="214" height="32" rx="8" class="pill"/>
+  <text x="999" y="122" text-anchor="middle" class="t-pill">Immutable Stock Ledger</text>
+</svg>

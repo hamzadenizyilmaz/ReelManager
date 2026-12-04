@@ -1,0 +1,40 @@
+name: Microsoft SQL Server Integration Tests
+
+on:
+  push:
+    branches: [ main, master ]
+  pull_request:
+    branches: [ main, master ]
+
+jobs:
+  mssql-2022-integration:
+    runs-on: ubuntu-latest
+    services:
+      mssql:
+        image: mcr.microsoft.com/mssql/server:2022-latest
+        env:
+          ACCEPT_EULA: "Y"
+          MSSQL_PID: "Developer"
+          MSSQL_SA_PASSWORD: "ReelManager_CI_Test!2026"
+        ports:
+          - 1433:1433
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Setup .NET 10
+        uses: actions/setup-dotnet@v4
+        with:
+          dotnet-version: '10.0.x'
+
+      - name: Build ReelManager Release
+        run: dotnet build ReelManager/ReelManager/ReelManager.csproj -c Release -p:SkipClientBuild=true
+
+      - name: Wait for SQL Server 2022 & Run CLI Install + Database Smoke Check
+        run: |
+          sleep 15
+          echo "ReelManager_Admin!2026" | dotnet ReelManager/ReelManager/bin/Release/net10.0/ReelManager.dll install \
+            --db-host 127.0.0.1 --db-port 1433 --db-name ReelManager_CI \
+            --db-user sa --db-pass "ReelManager_CI_Test!2026" \
+            --db-trust-cert --create-db \
+            --email ci@reelmanager.com.tr --username ciadmin --password-stdin --json
+          dotnet ReelManager/ReelManager/bin/Release/net10.0/ReelManager.dll database status --json

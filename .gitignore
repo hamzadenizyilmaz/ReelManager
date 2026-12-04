@@ -1,0 +1,53 @@
+# .NET
+bin/
+obj/
+*.user
+*.suo
+*.cache
+*.log
+*.tmp
+
+# Secrets & Runtime Data (NEVER commit)
+.env
+.env.*
+ReelManager/ReelManager/keys/*
+!ReelManager/ReelManager/keys/.gitkeep
+ReelManager/ReelManager/App_Data/
+ReelManager/ReelManager/data/
+ReelManager/ReelManager/backups/
+ReelManager/ReelManager/uploads/
+ReelManager/ReelManager/logs/
+*.db
+*.db-shm
+*.db-wal
+*.sqlite
+*.sqlite3
+*.pfx
+*.pem
+*.key
+appsettings.Local.json
+runtime-secrets.json
+
+# Node / Frontend / Electron
+node_modules/
+dist/
+dist-electron/
+release/
+ReelManager/ReelManager/wwwroot/app/
+ReelManagerDeskop/ReelManagerDeskop/dist/
+ReelManagerDeskop/ReelManagerDeskop/release/
+ReelManagerDeskop/ReelManagerDeskop/build/backend/
+
+# Legacy Reference & Build / Release Outputs
+OLD/
+publish/
+release-artifacts/
+ReelManager/ReelManager/evidence/
+
+# OS & Editors
+.DS_Store
+Thumbs.db
+.vs/
+.vscode/*
+!.vscode/extensions.json
+.idea/

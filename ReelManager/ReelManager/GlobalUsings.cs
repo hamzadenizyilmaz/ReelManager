@@ -1,0 +1,11 @@
+global using System.Data;
+global using System.Security.Claims;
+global using System.Text.Json;
+global using System.Text.Json.Serialization;
+global using Dapper;
+global using Microsoft.AspNetCore.Authorization;
+global using Microsoft.AspNetCore.Mvc;
+global using Microsoft.Extensions.Options;
+global using ReelManager.Base;
+global using ReelManager.Helpers;
+global using ReelManager.Options;
