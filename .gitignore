@@ -10,6 +10,7 @@ obj/
 # Secrets & Runtime Data (NEVER commit)
 .env
 .env.*
+keys/
 ReelManager/ReelManager/keys/*
 !ReelManager/ReelManager/keys/.gitkeep
 ReelManager/ReelManager/App_Data/
@@ -39,6 +40,7 @@ ReelManagerDeskop/ReelManagerDeskop/release/
 ReelManagerDeskop/ReelManagerDeskop/build/backend/
 
 # Legacy Reference & Build / Release Outputs
+*.zip
 OLD/
 publish/
 release-artifacts/
@@ -51,3 +53,5 @@ Thumbs.db
 .vscode/*
 !.vscode/extensions.json
 .idea/
+
+**/TestResults/

@@ -9,9 +9,8 @@ public sealed class CorsOptions
 public sealed class RateLimitOptions
 {
     public const string Section = "RateLimiting";
-    public bool Enabled { get; set; } = true;
     public int LoginPermitLimit { get; set; } = 15;
-    public int ApiPermitLimit { get; set; } = 300;
+    public int ApiPermitLimit { get; set; } = 1200;
     public int WindowSeconds { get; set; } = 60;
 }
 

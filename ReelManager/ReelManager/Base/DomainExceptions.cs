@@ -33,12 +33,6 @@ public sealed class ValidationDomainException : DomainException
         : base(code, message, 422, errors) { }
 }
 
-public sealed class ForbiddenException : DomainException
-{
-    public ForbiddenException(string message = "You do not have permission to perform this action.", string code = "FORBIDDEN")
-        : base(code, message, 403) { }
-}
-
 public sealed class UnauthorizedDomainException : DomainException
 {
     public UnauthorizedDomainException(string message = "Authentication is required.", string code = "UNAUTHORIZED")

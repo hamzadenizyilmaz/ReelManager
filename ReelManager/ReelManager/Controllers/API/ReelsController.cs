@@ -40,6 +40,16 @@ public sealed class ReelsController : BaseApiController
     public async Task<IActionResult> ChangeStatus(long id, [FromQuery] string status, [FromQuery] string? notes, CancellationToken ct) =>
         FromResult(await _reels.ChangeStatusAsync(id, status, notes, CurrentUserId, ct));
 
+    [HttpPost("{id:long}/exposure")]
+    [RequirePermission(Permissions.ReelsManage)]
+    public async Task<IActionResult> Exposure(long id, [FromBody] ReelExposureRequest request, CancellationToken ct) =>
+        FromResult(await _reels.RecordExposureAsync(id, request, CurrentUserId, ct));
+
+    [HttpGet("{id:long}/genealogy")]
+    [RequirePermission(Permissions.ReelsView)]
+    public async Task<IActionResult> Genealogy(long id, CancellationToken ct) =>
+        FromResult(await _reels.GetGenealogyAsync(id, ct));
+
     [HttpGet("{id:long}/history")]
     [RequirePermission(Permissions.ReelsView)]
     public async Task<IActionResult> History(long id, CancellationToken ct) =>

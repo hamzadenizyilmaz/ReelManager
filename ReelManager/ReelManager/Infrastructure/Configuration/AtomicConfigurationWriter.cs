@@ -46,16 +46,31 @@ public sealed class AtomicConfigurationWriter
             Directory.CreateDirectory(dir);
             var tmpPath = Path.Combine(dir, $".appsettings.{Guid.NewGuid():N}.tmp");
 
-            await using (var fs = new FileStream(tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 8192, useAsync: true))
-            await using (var writer = new StreamWriter(fs, new UTF8Encoding(encoderShouldEmitUTF8Identifier: false)))
+            try
             {
-                await writer.WriteAsync(serialized.AsMemory(), ct);
-                await writer.FlushAsync(ct);
-                await fs.FlushAsync(ct);
+                await using (var fs = new FileStream(tmpPath, FileMode.CreateNew, FileAccess.Write, FileShare.None, 8192, useAsync: true))
+                {
+                    RestrictPermissions(tmpPath);
+                    await fs.WriteAsync(new UTF8Encoding(false).GetBytes(serialized), ct);
+                    fs.Flush(flushToDisk: true);
+                }
+                // The configuration watcher, a backup agent or a virus scanner may hold the file for a moment.
+                for (var attempt = 1; ; attempt++)
+                {
+                    try
+                    {
+                        // Replace keeps the access rules an administrator set on the file. Move would reset them to the folder defaults.
+                        if (OperatingSystem.IsWindows() && File.Exists(filePath)) File.Replace(tmpPath, filePath, null);
+                        else File.Move(tmpPath, filePath, overwrite: true);
+                        break;
+                    }
+                    catch (IOException) when (attempt < 20 && File.Exists(tmpPath))
+                    {
+                        await Task.Delay(50, CancellationToken.None);
+                    }
+                }
             }
-
-            File.Move(tmpPath, filePath, overwrite: true);
-            RestrictPermissions(filePath);
+            finally { File.Delete(tmpPath); }
             return doc;
         }
         finally

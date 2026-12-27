@@ -53,15 +53,36 @@ public sealed class DbConnectionFactory : IDbConnectionFactory
         return OpenConnectionAsync(ConnectionString, ct);
     }
 
+    private (string Source, int Timeout, int Pool, string Result)? _tuned;
+
+    // Applies Database:CommandTimeout and MaxPoolSize. Recomputed only when a setting or the connection changes.
+    private string Tune(string source)
+    {
+        var options = _dbOptions.CurrentValue;
+        lock (_sync)
+        {
+            if (_tuned is { } t && t.Source == source && t.Timeout == options.CommandTimeout && t.Pool == options.MaxPoolSize) return t.Result;
+            var result = new SqlConnectionStringBuilder(source)
+            {
+                CommandTimeout = Math.Clamp(options.CommandTimeout, 5, 600), MaxPoolSize = Math.Clamp(options.MaxPoolSize, 10, 1000),
+                // The default pool remembers a failed login for up to a minute and would delay recovery after an outage.
+                PoolBlockingPeriod = PoolBlockingPeriod.NeverBlock
+            }.ConnectionString;
+            _tuned = (source, options.CommandTimeout, options.MaxPoolSize, result);
+            return result;
+        }
+    }
+
     public async Task<SqlConnection> OpenConnectionAsync(string connectionString, CancellationToken ct = default)
     {
+        var tuned = Tune(connectionString);
         var opts = _dbOptions.CurrentValue;
         var maxRetries = opts.EnableRetry ? Math.Clamp(opts.MaxRetryCount, 1, 5) : 1;
         var baseDelayMs = Math.Clamp(opts.RetryDelayMilliseconds, 100, 5000);
 
         for (var attempt = 1; ; attempt++)
         {
-            var conn = new SqlConnection(connectionString);
+            var conn = new SqlConnection(tuned);
             try
             {
                 await conn.OpenAsync(ct);

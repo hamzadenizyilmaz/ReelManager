@@ -37,6 +37,7 @@ public sealed class StorageLocationDto
     public string? QrCode { get; set; }
     public string? Description { get; set; }
     public bool IsActive { get; set; }
+    public long ReelCount { get; set; }
 }
 
 public sealed class SaveLocationRequest
@@ -84,6 +85,10 @@ public sealed class ReelDto
     public string? MslLevel { get; set; }
     public DateTime? OpenedDate { get; set; }
     public decimal MoistureExposureHours { get; set; }
+    public int? FloorLifeHours { get; set; }
+    public decimal ExposureHours { get; set; }
+    public bool IsExpired { get; set; }
+    public bool IsFloorLifeExceeded { get; set; }
     public string Status { get; set; } = "Active";
     public bool IsLegacyInventory { get; set; }
     public string? Notes { get; set; }
@@ -140,7 +145,7 @@ public sealed class StockOperationRequest
     [Range(1, int.MaxValue)] public int Quantity { get; set; }
     public decimal? UnitCost { get; set; }
     public string? Currency { get; set; }
-    public string? Strategy { get; set; } = "FEFO"; // FIFO | FEFO
+    public string? Strategy { get; set; } // FIFO | FEFO. Empty uses Inventory:DefaultAllocationStrategy.
     public string? Reason { get; set; }
     public string? Notes { get; set; }
     public string? IdempotencyKey { get; set; }
@@ -186,6 +191,28 @@ public sealed class StockCountItemUpdate
     public string? Notes { get; set; }
 }
 
+public sealed class MovementFilter
+{
+    public long? ComponentId { get; set; }
+    public long? ReelId { get; set; }
+    public long? WarehouseId { get; set; }
+    public string? Type { get; set; }
+    /// <summary>Returns entries older than this identifier.</summary>
+    public long? BeforeId { get; set; }
+    public int Limit { get; set; } = 100;
+}
+
+public sealed class ReelExposureRequest
+{
+    /// <summary>OPEN, SEAL or BAKE.</summary>
+    [Required] public string Action { get; set; } = string.Empty;
+    [Range(-50, 200)] public decimal? AmbientTempC { get; set; }
+    [Range(0, 100)] public decimal? AmbientHumidityPct { get; set; }
+    /// <summary>Bake duration.</summary>
+    [Range(0, 10000)] public decimal DurationHours { get; set; }
+    public string? Notes { get; set; }
+}
+
 public sealed class ReelFilterRequest : PagedRequest
 {
     public long? ComponentId { get; set; }
@@ -195,4 +222,6 @@ public sealed class ReelFilterRequest : PagedRequest
     public string? StockForm { get; set; }
     public bool? ExpiringOnly { get; set; }
     public bool? QuarantineOnly { get; set; }
+    /// <summary>Reels that used at least 80 % of their floor life.</summary>
+    public bool? MoistureOnly { get; set; }
 }

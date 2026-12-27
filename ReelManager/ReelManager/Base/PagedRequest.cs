@@ -1,6 +1,6 @@
 namespace ReelManager.Base;
 
-public class PagedRequest : BaseRequest
+public class PagedRequest
 {
     private int _page = 1;
     private int _pageSize = 25;
@@ -21,6 +21,6 @@ public class PagedRequest : BaseRequest
     public string? SortBy { get; set; }
     public string? SortDir { get; set; } = "desc";
 
-    public int Offset => (Page - 1) * PageSize;
+    public long Offset => (Page - 1L) * PageSize;
     public bool IsAscending => string.Equals(SortDir, "asc", StringComparison.OrdinalIgnoreCase);
 }

@@ -20,6 +20,8 @@ public sealed class UpdateCenterService : BaseService
     {
         var current = _appOptions.CurrentValue.Version;
         var opts = _updateOptions.CurrentValue;
+        if (!opts.Enabled)
+            return Success<object>(new { Enabled = false, CurrentVersion = current, UpdateAvailable = false, Channel = "Stable" });
         try
         {
             var client = _httpClientFactory.CreateClient("GitHubUpdates");
@@ -28,47 +30,30 @@ public sealed class UpdateCenterService : BaseService
 
             var url = $"https://api.github.com/repos/{opts.Repository}/releases/latest";
             using var resp = await client.GetAsync(url, ct);
-            if (!resp.IsSuccessStatusCode)
-            {
-                return Success<object>(new
-                {
-                    CurrentVersion = current,
-                    LatestVersion = current,
-                    UpdateAvailable = false,
-                    Channel = opts.ReleaseChannel,
-                    Repository = opts.Repository,
-                    CheckedAtUtc = DateTime.UtcNow,
-                    Note = $"GitHub Releases returned HTTP {(int)resp.StatusCode}."
-                });
-            }
-
+            resp.EnsureSuccessStatusCode();
             using var doc = JsonDocument.Parse(await resp.Content.ReadAsStringAsync(ct));
-            var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString()?.TrimStart('v') ?? current : current;
+            var tag = doc.RootElement.TryGetProperty("tag_name", out var t) ? t.GetString()?.TrimStart('v', 'V') : null;
+            if (!Version.TryParse(tag, out var latest) || !Version.TryParse(current, out var installed))
+                return Failure<object>("UPDATE_UNAVAILABLE", "Release version unavailable.", 503);
             var notes = doc.RootElement.TryGetProperty("body", out var b) ? b.GetString() : null;
             var htmlUrl = doc.RootElement.TryGetProperty("html_url", out var u) ? u.GetString() : null;
 
             return Success<object>(new
             {
+                Enabled = true,
                 CurrentVersion = current,
                 LatestVersion = tag,
-                UpdateAvailable = !string.Equals(current, tag, StringComparison.OrdinalIgnoreCase),
+                UpdateAvailable = latest > installed,
                 ReleaseNotes = notes,
                 ReleaseUrl = htmlUrl,
-                Channel = opts.ReleaseChannel,
+                Channel = "Stable",
                 CheckedAtUtc = DateTime.UtcNow
             });
         }
-        catch (Exception ex)
+        catch (Exception ex) when (ex is HttpRequestException or JsonException ||
+            ex is TaskCanceledException && !ct.IsCancellationRequested)
         {
-            return Success<object>(new
-            {
-                CurrentVersion = current,
-                LatestVersion = current,
-                UpdateAvailable = false,
-                Channel = opts.ReleaseChannel,
-                CheckedAtUtc = DateTime.UtcNow,
-                Note = $"Update check could not reach GitHub: {ex.Message}"
-            });
+            return Failure<object>("UPDATE_UNAVAILABLE", "Release information is temporarily unavailable.", 503);
         }
     }
 }

@@ -1,5 +1,6 @@
 import { create } from 'zustand';
-import { api } from '@/services/api';
+import { api, ApiError } from '@/services/api';
+import { setLanguage, type Language } from '@/locales/i18n';
 
 export interface AuthUser {
   id: number;
@@ -15,11 +16,13 @@ export interface AuthUser {
   permissions: string[];
 }
 
-export interface ToastItem {
+interface ToastItem {
   id: string;
   kind: 'success' | 'error' | 'info';
   message: string;
 }
+
+type Theme = 'light' | 'dark' | 'system';
 
 interface AppState {
   user: AuthUser | null;
@@ -29,6 +32,7 @@ interface AppState {
   toasts: ToastItem[];
   checkBootstrap: () => Promise<void>;
   setUser: (u: AuthUser | null) => void;
+  savePreferences: (language: Language, theme: Theme) => Promise<void>;
   logout: () => Promise<void>;
   can: (permission: string) => boolean;
   setTheme: (theme: 'light' | 'dark' | 'system') => void;
@@ -43,7 +47,11 @@ function applyThemeToDom(theme: 'light' | 'dark' | 'system') {
   document.documentElement.setAttribute('data-theme', resolved);
 }
 
-const savedTheme = (localStorage.getItem('rm_theme') as 'light' | 'dark' | 'system') || 'light';
+window.matchMedia('(prefers-color-scheme: dark)').addEventListener('change', () => {
+  if (useAppStore.getState().theme === 'system') applyThemeToDom('system');
+});
+
+const savedTheme = (localStorage.getItem('rm_theme') as 'light' | 'dark' | 'system') || 'system';
 applyThemeToDom(savedTheme);
 
 export const useAppStore = create<AppState>((set, get) => ({
@@ -61,7 +69,8 @@ export const useAppStore = create<AppState>((set, get) => ({
       if (status.isInstalled) {
         try {
           const profile = await api.get<AuthUser>('/api/account/profile');
-          set({ user: profile, loadingAuth: false });
+          get().setUser(profile);
+          set({ loadingAuth: false });
         } catch {
           set({ user: null, loadingAuth: false });
         }
@@ -69,18 +78,33 @@ export const useAppStore = create<AppState>((set, get) => ({
         set({ user: null, loadingAuth: false });
       }
     } catch {
-      set({ installed: false, user: null, loadingAuth: false });
+      set({ installed: null, user: null, loadingAuth: false });
     }
   },
 
-  setUser: (user) => set({ user }),
+  // The account carries language and theme, so they follow the user to another device.
+  setUser: (user) => {
+    if (user) {
+      if (user.language === 'en' || user.language === 'tr') setLanguage(user.language);
+      if (user.theme === 'light' || user.theme === 'dark' || user.theme === 'system') get().setTheme(user.theme);
+    }
+    set({ user });
+  },
+
+  savePreferences: async (language, theme) => {
+    setLanguage(language);
+    get().setTheme(theme);
+    const user = get().user;
+    if (!user) return;
+    await api.put('/api/account/profile', { firstName: user.firstName, lastName: user.lastName, language, theme });
+    set({ user: { ...user, language, theme } });
+  },
 
   logout: async () => {
-    try {
-      await api.post('/api/auth/logout');
-    } finally {
-      set({ user: null });
-    }
+    // Only a confirmed sign-out clears the page. An unreachable server would leave the session cookie active.
+    try { await api.post('/api/auth/logout'); }
+    catch (error) { if (!(error instanceof ApiError && error.status === 401)) throw error; }
+    set({ user: null });
   },
 
   can: (permission) => {

@@ -18,6 +18,7 @@ public sealed partial class InstallerService : BaseService
     private static readonly SemaphoreSlim InstallLock = new(1, 1);
 
     private readonly IAppSettingsService _settings;
+    private readonly IOptionsMonitor<SecurityOptions> _security;
     private readonly IDbConnectionFactory _connectionFactory;
     private readonly IDatabaseSchemaManager _schemaManager;
     private readonly IWebHostEnvironment _env;
@@ -25,12 +26,14 @@ public sealed partial class InstallerService : BaseService
 
     public InstallerService(
         IAppSettingsService settings,
+        IOptionsMonitor<SecurityOptions> security,
         IDbConnectionFactory connectionFactory,
         IDatabaseSchemaManager schemaManager,
         IWebHostEnvironment env,
         ILogger<InstallerService> logger)
     {
         _settings = settings;
+        _security = security;
         _connectionFactory = connectionFactory;
         _schemaManager = schemaManager;
         _env = env;
@@ -62,14 +65,14 @@ public sealed partial class InstallerService : BaseService
 
         var dataDir = ResolveContentPath(_settings.Application.DataDirectory);
         var dataWritable = CheckDirectoryWritable(dataDir);
-        checks.Add(new("Data Directory Writable", dataWritable ? "Pass" : "Fail", dataDir, "Read/Write", dataWritable));
+        checks.Add(new("Data Directory Writable", dataWritable ? "Pass" : "Fail", "Application data", "Read/Write", dataWritable));
 
         var appSettingsWritable = File.Exists(_settings.AppSettingsFilePath) && !new FileInfo(_settings.AppSettingsFilePath).IsReadOnly;
         checks.Add(new("appsettings.json Writable", appSettingsWritable ? "Pass" : "Fail", "appsettings.json", "Read/Write", appSettingsWritable));
 
         var keysDir = ResolveContentPath("keys");
         var keysWritable = CheckDirectoryWritable(keysDir);
-        checks.Add(new("Keys Directory Writable", keysWritable ? "Pass" : "Fail", keysDir, "Read/Write", keysWritable));
+        checks.Add(new("Keys Directory Writable", keysWritable ? "Pass" : "Fail", "Key storage", "Read/Write", keysWritable));
 
         long freeMb = 0;
         try
@@ -78,7 +81,7 @@ public sealed partial class InstallerService : BaseService
             var drive = new DriveInfo(root);
             freeMb = drive.AvailableFreeSpace / (1024 * 1024);
         }
-        catch { freeMb = 1024; }
+        catch (IOException) { _logger.LogWarning("Cannot measure available disk space."); }
 
         var diskOk = freeMb >= 100;
         checks.Add(new("Available Disk Space", diskOk ? "Pass" : "Fail", $"{freeMb} MB", ">= 100 MB", diskOk));
@@ -106,9 +109,9 @@ public sealed partial class InstallerService : BaseService
         {
             connStr = BuildConnectionString(req);
         }
-        catch (Exception ex)
+        catch (ArgumentException)
         {
-            return Success(new DatabaseTestResult(false, null, null, null, null, false, false, false, ex.Message));
+            return Failure<DatabaseTestResult>("DATABASE_CONNECTION_FAILED", "Check SQL Server configuration.", 400);
         }
 
         var result = await _schemaManager.TestConnectionAsync(connStr, ct);
@@ -126,8 +129,8 @@ public sealed partial class InstallerService : BaseService
         if (!req.AcceptedLicense)
             return Failure<InstallResultDto>("LICENSE_REQUIRED", "You must accept the AGPL-3.0 license to continue.", 422);
 
-        if (req.AdminPassword.Length < 10)
-            return Failure<InstallResultDto>("WEAK_PASSWORD", "Administrator password must be at least 10 characters.", 422);
+        if (!_security.CurrentValue.PasswordPolicy.Accepts(req.AdminPassword))
+            return Failure<InstallResultDto>("WEAK_PASSWORD", "Administrator password does not meet policy.", 422);
 
         if (!await InstallLock.WaitAsync(TimeSpan.FromSeconds(2), ct))
             return Failure<InstallResultDto>("INSTALL_IN_PROGRESS", "Another installation is currently running.", 409);
@@ -141,12 +144,24 @@ public sealed partial class InstallerService : BaseService
             if (!SafeDatabaseNameRegex().IsMatch(dbName))
                 return Failure<InstallResultDto>("INVALID_DATABASE_NAME", "Database name may only contain letters, digits, underscores, and hyphens (1–128 chars).", 422);
 
-            if (req.Database.CreateDatabaseIfNotExists)
-            {
-                await EnsureDatabaseExistsAsync(req.Database, dbName, ct);
-            }
+            // Checked before anything is created. A bad value used to surface only after the schema was in place.
+            if (req.DefaultLanguage is not ("en" or "tr") || req.DefaultCurrency.Length != 3 || !req.DefaultCurrency.All(char.IsAsciiLetter) ||
+                string.IsNullOrWhiteSpace(req.ApplicationName) || !SecurityHelper.IsWebLink(req.PublicUrl) || !TimeZoneInfo.TryFindSystemTimeZoneById(req.DefaultTimeZone, out _) ||
+                !new global::System.ComponentModel.DataAnnotations.EmailAddressAttribute().IsValid(req.AdminEmail) ||
+                new[] { req.AdminUsername, req.AdminEmail, req.AdminFirstName, req.AdminLastName }.Any(v => string.IsNullOrWhiteSpace(v) || v.Length > 191))
+                return Failure<InstallResultDto>("VALIDATION_ERROR", "Check application and administrator values.", 422);
 
-            var connStr = BuildConnectionString(req.Database);
+            string connStr;
+            try
+            {
+                if (req.Database.CreateDatabaseIfNotExists) await EnsureDatabaseExistsAsync(req.Database, dbName, ct);
+                connStr = BuildConnectionString(req.Database);
+            }
+            catch (Exception ex) when (ex is SqlException or ArgumentException)
+            {
+                _logger.LogWarning(ex, "Database could not be opened or created during setup.");
+                return Failure<InstallResultDto>("DATABASE_CONNECTION_FAILED", "Cannot open or create the database.", 400);
+            }
 
             var testResult = await _schemaManager.TestConnectionAsync(connStr, ct);
             if (!testResult.Success)
@@ -171,7 +186,7 @@ public sealed partial class InstallerService : BaseService
 
             var existingAdmin = await conn.ExecuteScalarAsync<long?>(
                 new CommandDefinition(
-                    "SELECT Id FROM dbo.Users WHERE LOWER(Email) = LOWER(@Email) OR LOWER(Username) = LOWER(@Username)",
+                    $"SELECT TOP (1) Id FROM dbo.Users WITH (UPDLOCK,HOLDLOCK) WHERE Email = @Email {Authentication.AuthService.IdentityCollation} OR Username = @Username {Authentication.AuthService.IdentityCollation}",
                     new { Email = req.AdminEmail.Trim(), Username = req.AdminUsername.Trim() },
                     tx,
                     cancellationToken: ct));
@@ -179,10 +194,19 @@ public sealed partial class InstallerService : BaseService
             long adminUserId;
             if (existingAdmin.HasValue)
             {
+                var existing = await conn.QuerySingleOrDefaultAsync<string>(
+                    $@"SELECT u.PasswordHash FROM Users u JOIN UserRoles ur ON ur.UserId = u.Id
+                      JOIN Roles r ON r.Id = ur.RoleId WHERE u.Id = @Id AND u.Email = @Email {Authentication.AuthService.IdentityCollation} AND u.Username = @Username {Authentication.AuthService.IdentityCollation}
+                      AND r.Name = 'SuperAdmin' AND u.IsActive = 1",
+                    new { Id = existingAdmin.Value, Email = req.AdminEmail.Trim(), Username = req.AdminUsername.Trim() }, tx);
+                if (existing is null || !SecurityHelper.VerifyPassword(req.AdminPassword, existing).Item1)
+                    return Failure<InstallResultDto>("CONFLICT", "Existing administrator credentials do not match.", 409);
                 adminUserId = existingAdmin.Value;
             }
             else
             {
+                if (await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Users WITH (UPDLOCK,HOLDLOCK)", transaction: tx) > 0)
+                    return Failure<InstallResultDto>("CONFLICT", "Use the existing administrator account.", 409);
                 adminUserId = await conn.ExecuteScalarAsync<long>(
                     new CommandDefinition(
                         @"INSERT INTO dbo.Users (Username, Email, FirstName, LastName, PasswordHash, SecurityStamp, IsActive, IsLockedOut, FailedLoginCount, MustChangePassword, MfaEnabled, Language, Theme, CreatedAt, UpdatedAt)

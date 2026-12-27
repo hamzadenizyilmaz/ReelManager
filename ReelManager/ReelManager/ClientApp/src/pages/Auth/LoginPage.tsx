@@ -1,135 +1,67 @@
-import React, { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-import { useTranslation } from 'react-i18next';
-import { Lock, Mail, Eye, EyeOff, ShieldCheck } from 'lucide-react';
-import { api, ApiError } from '@/services/api';
+import React, { useEffect, useState } from 'react';
+import { Navigate, useNavigate } from 'react-router-dom';
+import { faEye, faEyeSlash, faGlobe } from '@fortawesome/free-solid-svg-icons';
+import { Icon } from '@/components/common/Icon';
+import { api, describe } from '@/services/api';
 import { AuthUser, useAppStore } from '@/stores/authStore';
+import { setLanguage, useT } from '@/locales/i18n';
 
 export default function LoginPage() {
-  const { t } = useTranslation();
+  const t = useT();
   const navigate = useNavigate();
-  const { setUser, pushToast } = useAppStore();
-
+  const { user, installed, setUser, pushToast } = useAppStore();
+  const [mode, setMode] = useState<'login' | 'request' | 'reset'>('login');
   const [identifier, setIdentifier] = useState('');
   const [password, setPassword] = useState('');
-  const [totpCode, setTotpCode] = useState('');
-  const [mfaRequired, setMfaRequired] = useState(false);
-  const [showPassword, setShowPassword] = useState(false);
+  const [code, setCode] = useState('');
+  const [mfa, setMfa] = useState(false);
+  const [visible, setVisible] = useState(false);
   const [busy, setBusy] = useState(false);
-  const [error, setError] = useState<string | null>(null);
+  const [error, setError] = useState('');
+  useEffect(() => { document.title = t('Sign in') + ' · ReelManager'; }, [t]);
+  if (installed === false) return <Navigate to="/install" replace />;
+  if (user) return <Navigate to="/" replace />;
 
-  const onSubmit = async (e: React.FormEvent) => {
-    e.preventDefault();
-    setBusy(true);
-    setError(null);
+  const change = (next: typeof mode) => { setMode(next); setError(''); setPassword(''); setCode(''); setMfa(false); };
+  const submit = async (event: React.FormEvent) => {
+    event.preventDefault();
+    if (busy) return;
+    setBusy(true); setError('');
     try {
-      const res = await api.post<{ authenticated: boolean; mfaRequired: boolean; user: AuthUser | null }>('/api/auth/login', {
-        identifier,
-        password,
-        totpCode: mfaRequired ? totpCode : undefined,
-        clientType: 'web'
-      });
-
-      if (res.mfaRequired) {
-        setMfaRequired(true);
-        pushToast('info', 'Enter your 6-digit authenticator code.');
-      } else if (res.authenticated && res.user) {
-        setUser(res.user);
-        navigate('/dashboard', { replace: true });
+      if (mode === 'request') {
+        await api.post('/api/auth/forgot-password', { email: identifier.trim() });
+        change('reset');
+        pushToast('info', t('If the account exists, a code is on its way by email.'));
+      } else if (mode === 'reset') {
+        await api.post('/api/auth/reset-password', { token: code.trim(), newPassword: password });
+        change('login');
+        pushToast('success', t('Password changed. Sign in again.'));
+      } else {
+        const totp = /^\d{6}$/.test(code.trim());
+        const result = await api.post<{ mfaRequired: boolean; user: AuthUser | null }>('/api/auth/login', { identifier: identifier.trim(), password, clientType: 'web', totpCode: mfa && totp ? code.trim() : undefined, recoveryCode: mfa && !totp ? code.trim() : undefined });
+        if (result.mfaRequired) setMfa(true);
+        else if (result.user) { setUser(result.user); navigate('/', { replace: true }); }
       }
-    } catch (err) {
-      setError(err instanceof ApiError ? err.message : 'Authentication failed.');
-    } finally {
-      setBusy(false);
-    }
+    } catch (e) { setError(describe(e)); } finally { setBusy(false); }
   };
-
-  return (
-    <div className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--rm-bg)' }}>
-      <div
-        className="rm-card w-full max-w-[440px] p-8"
-        style={{ borderRadius: '18px', boxShadow: 'var(--rm-shadow-lg)' }}
-      >
-        <div className="flex items-center gap-3 mb-6">
-          <div className="w-10 h-10 rounded-xl flex items-center justify-center text-white font-heading font-extrabold" style={{ background: 'var(--rm-primary)' }}>
-            RM
-          </div>
-          <div>
-            <h1 className="text-xl font-bold font-heading">{t('auth.signInTitle')}</h1>
-            <p className="text-xs" style={{ color: 'var(--rm-muted)' }}>{t('auth.signInSubtitle')}</p>
-          </div>
-        </div>
-
-        {error && (
-          <div className="mb-4 p-3 rounded-lg text-sm" style={{ background: 'var(--rm-badge-danger-bg)', color: 'var(--rm-badge-danger-fg)' }}>
-            {error}
-          </div>
-        )}
-
-        <form onSubmit={onSubmit} className="space-y-4">
-          <div>
-            <label className="block text-xs font-semibold mb-1.5">{t('auth.identifier')}</label>
-            <div className="relative">
-              <Mail className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--rm-muted)' }} />
-              <input
-                className="rm-input !pl-10 !py-3"
-                value={identifier}
-                onChange={(e) => setIdentifier(e.target.value)}
-                autoComplete="username"
-                required
-              />
-            </div>
-          </div>
-
-          <div>
-            <label className="block text-xs font-semibold mb-1.5">{t('auth.password')}</label>
-            <div className="relative">
-              <Lock className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--rm-muted)' }} />
-              <input
-                className="rm-input !pl-10 !pr-10 !py-3"
-                type={showPassword ? 'text' : 'password'}
-                value={password}
-                onChange={(e) => setPassword(e.target.value)}
-                autoComplete="current-password"
-                required
-              />
-              <button
-                type="button"
-                onClick={() => setShowPassword((s) => !s)}
-                aria-label="Toggle password visibility"
-                className="absolute right-3 top-1/2 -translate-y-1/2"
-                style={{ color: 'var(--rm-muted)' }}
-              >
-                {showPassword ? <EyeOff className="w-4 h-4" /> : <Eye className="w-4 h-4" />}
-              </button>
-            </div>
-          </div>
-
-          {mfaRequired && (
-            <div>
-              <label className="block text-xs font-semibold mb-1.5">{t('auth.totpCode')}</label>
-              <div className="relative">
-                <ShieldCheck className="w-4 h-4 absolute left-3.5 top-1/2 -translate-y-1/2" style={{ color: 'var(--rm-primary)' }} />
-                <input
-                  className="rm-input !pl-10 !py-3 font-mono tracking-widest"
-                  value={totpCode}
-                  onChange={(e) => setTotpCode(e.target.value)}
-                  placeholder="000000"
-                  required
-                />
-              </div>
-            </div>
-          )}
-
-          <button type="submit" className="rm-btn rm-btn-primary w-full !py-3 text-sm mt-2" disabled={busy}>
-            {busy ? t('auth.signingIn') : t('auth.signIn')}
-          </button>
-        </form>
-
-        <div className="mt-6 pt-4 border-t text-center text-xs" style={{ borderColor: 'var(--rm-line)', color: 'var(--rm-muted)' }}>
-          Secured with HttpOnly Session Cookies &amp; RBAC • AGPL-3.0
-        </div>
+  const secret = (label: string, autoComplete: string, minLength?: number) => <div><label className="rm-label" htmlFor="password">{label}</label><div className="relative">
+    <input id="password" className="rm-input !pr-11" type={visible ? 'text' : 'password'} value={password} onChange={e => setPassword(e.target.value)} autoComplete={autoComplete} minLength={minLength} required />
+    <button type="button" onClick={() => setVisible(v => !v)} aria-label={visible ? t('Hide password') : t('Show password')} className="absolute right-1.5 top-1/2 -translate-y-1/2 p-2">{visible ? <Icon icon={faEyeSlash} /> : <Icon icon={faEye} />}</button></div></div>;
+  return <main className="min-h-screen flex items-center justify-center p-4" style={{ background: 'var(--rm-bg)' }}>
+    <div className="rm-card w-full max-w-[380px] p-6">
+      <div className="flex items-center justify-between gap-3 mb-6">
+        <h1 className="text-lg font-semibold flex items-center gap-2.5"><img src="/logo.svg" alt="" className="w-7 h-7" />{mode === 'login' ? t('Sign in to ReelManager') : t('Reset password')}</h1>
+        <button type="button" className="rm-btn rm-btn-secondary rm-btn-small" onClick={() => setLanguage(document.documentElement.lang === 'tr' ? 'en' : 'tr')}><Icon icon={faGlobe} /><span className="sr-only">{t('Change language')}</span>{document.documentElement.lang.toUpperCase()}</button>
       </div>
+      <form onSubmit={submit} className="space-y-4">
+        {mode !== 'reset' && <label className="block"><span className="rm-label">{mode === 'login' ? t('Email or username') : t('Email')}</span><input className="rm-input" type={mode === 'login' ? 'text' : 'email'} value={identifier} onChange={e => setIdentifier(e.target.value)} autoComplete="username" autoFocus required maxLength={191} /></label>}
+        {mode === 'login' && secret(t('Password'), 'current-password')}
+        {(mfa || mode === 'reset') && <label className="block"><span className="rm-label">{mfa ? t('Code from the app, or a recovery code') : t('Code from the email')}</span><input className="rm-input font-mono" value={code} onChange={e => setCode(e.target.value)} autoComplete="one-time-code" autoFocus required maxLength={191} /></label>}
+        {mode === 'reset' && secret(t('New password'), 'new-password', 10)}
+        {error && <p role="alert" className="rm-alert">{error}</p>}
+        <button type="submit" className="rm-btn rm-btn-primary w-full" disabled={busy}>{busy ? t('Working…') : mode === 'login' ? t('Sign in') : mode === 'request' ? t('Send code') : t('Change password')}</button>
+        <button type="button" className="rm-link text-sm" onClick={() => change(mode === 'login' ? 'request' : 'login')}>{mode === 'login' ? t('Forgot password?') : t('Back to sign-in')}</button>
+      </form>
     </div>
-  );
+  </main>;
 }

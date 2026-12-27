@@ -13,7 +13,8 @@ public sealed record MaskedSettingEntry(
     string Key,
     string Value,
     bool IsSecret,
-    bool RequiresRestart);
+    bool RequiresRestart,
+    bool Editable = false);
 
 public interface IAppSettingsService
 {

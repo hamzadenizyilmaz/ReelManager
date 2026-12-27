@@ -23,20 +23,13 @@ public sealed class InstallerController : BaseApiController
     {
         var status = _installer.GetStatus();
         if (status.IsLocked)
-            return StatusCode(403, new ErrorResponse { Status = 403, Code = "INSTALLER_LOCKED", Title = "Installer Locked", Detail = "ReelManager is already installed.", CorrelationId = CorrelationId });
+            return FailureResponse("INSTALLER_LOCKED", 403);
 
         return Ok(ApiResponse<SystemRequirementsDto>.Ok(_installer.CheckRequirements(), correlationId: CorrelationId));
     }
 
     [HttpPost("database/test")]
     public async Task<IActionResult> TestDatabase([FromBody] DatabaseConfigRequest request, CancellationToken ct)
-    {
-        var result = await _installer.TestDatabaseAsync(request, bypassTokenCheck: false, ct);
-        return FromResult(result);
-    }
-
-    [HttpPost("configure")]
-    public async Task<IActionResult> Configure([FromBody] DatabaseConfigRequest request, CancellationToken ct)
     {
         var result = await _installer.TestDatabaseAsync(request, bypassTokenCheck: false, ct);
         return FromResult(result);

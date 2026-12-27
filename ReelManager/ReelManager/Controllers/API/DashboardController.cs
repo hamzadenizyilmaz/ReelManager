@@ -22,7 +22,8 @@ public sealed class DashboardController : BaseApiController
     [HttpGet("activity")]
     public async Task<IActionResult> GetActivity([FromQuery] int limit = 20, CancellationToken ct = default)
     {
-        var result = await _dashboard.GetRecentActivityAsync(limit, ct);
+        var result = await _dashboard.GetRecentActivityAsync(limit,
+            User.IsInRole("SuperAdmin") || User.HasClaim("perm", Permissions.AuditView) ? null : CurrentUserId, ct);
         return FromResult(result);
     }
 }

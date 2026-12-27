@@ -108,7 +108,7 @@ public static class SecurityHelper
     /// <summary>
     /// Validates an outbound URL against SSRF (blocks non-HTTP(S), loopback, link-local, RFC1918 private networks, metadata IPs).
     /// </summary>
-    public static async Task<(bool IsSafe, string? Reason)> ValidateExternalUrlAsync(string url, CancellationToken ct = default)
+    public static async Task<(bool IsSafe, string? Reason)> ValidateExternalUrlAsync(string url, bool allowPrivate = false, CancellationToken ct = default)
     {
         if (!Uri.TryCreate(url, UriKind.Absolute, out var uri))
             return (false, "Invalid URL format.");
@@ -116,9 +116,10 @@ public static class SecurityHelper
         if (uri.Scheme != Uri.UriSchemeHttps && uri.Scheme != Uri.UriSchemeHttp)
             return (false, "Only http and https schemes are allowed.");
 
-        if (string.IsNullOrWhiteSpace(uri.Host))
+        if (!string.IsNullOrEmpty(uri.UserInfo) || string.IsNullOrWhiteSpace(uri.Host))
             return (false, "Host is required.");
 
+        if (allowPrivate) return (true, null);
         var hostLower = uri.Host.ToLowerInvariant();
         if (hostLower is "localhost" or "127.0.0.1" or "::1" or "0.0.0.0" ||
             hostLower.EndsWith(".local", StringComparison.Ordinal) ||
@@ -140,11 +141,19 @@ public static class SecurityHelper
             }
             return (true, null);
         }
-        catch (Exception ex)
+        catch (SocketException)
         {
-            return (false, $"DNS resolution failed: {ex.Message}");
+            return (false, "DNS resolution failed.");
         }
     }
+
+    /// <summary>
+    /// Checks a link that only users open, such as a datasheet. The server never fetches it, so no DNS lookup is needed
+    /// and intranet or offline installations keep working.
+    /// </summary>
+    public static bool IsWebLink(string? url) =>
+        Uri.TryCreate(url?.Trim(), UriKind.Absolute, out var uri) && uri.UserInfo.Length == 0 && uri.Host.Length > 0 &&
+        (uri.Scheme == Uri.UriSchemeHttps || uri.Scheme == Uri.UriSchemeHttp);
 
     public static bool IsPrivateOrReservedIp(IPAddress ip)
     {
@@ -163,14 +172,20 @@ public static class SecurityHelper
                    (b[0] == 169 && b[1] == 254) || // Link-local / cloud metadata 169.254.169.254
                    (b[0] == 172 && b[1] >= 16 && b[1] <= 31) ||
                    (b[0] == 192 && b[1] == 168) ||
-                   (b[0] == 100 && b[1] >= 64 && b[1] <= 127); // CGNAT
+                   (b[0] == 100 && b[1] >= 64 && b[1] <= 127) || // CGNAT
+                   (b[0] == 192 && b[1] == 0 && b[2] is 0 or 2) || (b[0] == 198 && b[1] is 18 or 19) || // IETF, benchmarking
+                   (b[0] == 198 && b[1] == 51 && b[2] == 100) || (b[0] == 203 && b[1] == 0 && b[2] == 113) ||
+                   b[0] >= 224; // Multicast, reserved, broadcast
         }
 
         if (ip.AddressFamily == AddressFamily.InterNetworkV6)
         {
             var b = ip.GetAddressBytes();
             return ip.IsIPv6LinkLocal || ip.IsIPv6SiteLocal || ip.IsIPv6Multicast ||
-                   (b[0] & 0xfe) == 0xfc; // ULA fc00::/7
+                   (b[0] & 0xfe) == 0xfc || // ULA fc00::/7
+                   // Transition prefixes embed an IPv4 address: 64:ff9b::/96, 2002::/16, 2001::/32 and ::/96.
+                   (b[0] == 0 && b[1] == 0x64) || (b[0] == 0x20 && b[1] == 0x02) || (b[0] == 0x20 && b[1] == 0x01 && b[2] == 0 && b[3] == 0) ||
+                   b.AsSpan(0, 12).IndexOfAnyExcept((byte)0) < 0;
         }
 
         return true;
@@ -182,25 +197,9 @@ public static class SecurityHelper
     public static string SanitizeSpreadsheetCell(string? value)
     {
         if (string.IsNullOrEmpty(value)) return string.Empty;
-        var first = value[0];
-        if (first is '=' or '+' or '-' or '@' or '\t' or '\r')
+        var first = value.TrimStart().FirstOrDefault();
+        if (first is '=' or '+' or '-' or '@' || value[0] is '\t' or '\r' or '\n')
             return "'" + value;
         return value;
-    }
-
-    /// <summary>
-    /// Ensures a file path stays strictly within a trusted root directory (prevents path traversal).
-    /// </summary>
-    public static string EnsurePathWithinRoot(string rootDirectory, string relativePath)
-    {
-        var fullRoot = Path.GetFullPath(rootDirectory);
-        if (!fullRoot.EndsWith(Path.DirectorySeparatorChar))
-            fullRoot += Path.DirectorySeparatorChar;
-
-        var combined = Path.GetFullPath(Path.Combine(fullRoot, relativePath.TrimStart('/', '\\')));
-        if (!combined.StartsWith(fullRoot, StringComparison.OrdinalIgnoreCase))
-            throw new ForbiddenException("Invalid file path.", "PATH_TRAVERSAL");
-
-        return combined;
     }
 }

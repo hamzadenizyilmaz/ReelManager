@@ -33,9 +33,19 @@ public sealed class ComponentService : BaseService
 
         if (!string.IsNullOrWhiteSpace(filter.Search))
         {
-            where.Add(@"(c.Name LIKE @Q OR c.ManufacturerPartNumber LIKE @Q OR c.Sku LIKE @Q
-                         OR c.InternalPartNumber LIKE @Q OR c.Description LIKE @Q OR c.Barcode LIKE @Q)");
-            p.Add("Q", $"%{filter.Search.Trim()}%");
+            // "100 nF" also finds parts entered as "0.1 uF".
+            var (value, unit) = EngineeringUnitHelper.TryNormalize(filter.Search);
+            var byValue = value is not null && unit is not null && EngineeringUnitHelper.SpellingsOf(unit).Count > 1;
+            where.Add($@"c.Id IN (SELECT x.Id FROM Components x WHERE {SqlText.Matches("x", "@Q")}
+                         {(byValue ? @"UNION ALL SELECT x.Id FROM Components x WHERE x.PrimaryValueNormalized = @Value AND x.PrimaryUnit IN @Units
+                         UNION ALL SELECT ca.ComponentId FROM ComponentAttributes ca WHERE ca.NormalizedValue = @Value AND ca.BaseUnit = @Unit" : "")})");
+            p.Add("Q", SqlText.Contains(filter.Search));
+            if (byValue)
+            {
+                p.Add("Value", value, DbType.Decimal, precision: 32, scale: 18);
+                p.Add("Unit", unit);
+                p.Add("Units", EngineeringUnitHelper.SpellingsOf(unit!));
+            }
         }
         if (filter.CategoryId.HasValue) { where.Add("c.CategoryId = @CategoryId"); p.Add("CategoryId", filter.CategoryId.Value); }
         if (filter.ManufacturerId.HasValue) { where.Add("c.ManufacturerId = @ManufacturerId"); p.Add("ManufacturerId", filter.ManufacturerId.Value); }
@@ -54,17 +64,21 @@ public sealed class ComponentService : BaseService
             ? mapped : "c.UpdatedAt";
         var orderDir = filter.IsAscending ? "ASC" : "DESC";
 
-        var total = await conn.ExecuteScalarAsync<long>(
-            $@"SELECT COUNT(1)
-               FROM Components c
-               LEFT JOIN vw_ComponentStockSummary s ON s.ComponentId = c.Id
-               WHERE {whereSql}", p);
-
+        // A text search or a stock filter reads every row, so the matching ids are collected once for the count and the page.
+        var narrowed = filter.LowStockOnly == true || !string.IsNullOrWhiteSpace(filter.Search);
+        var filterJoin = filter.LowStockOnly == true ? "LEFT JOIN vw_ComponentStockSummary s ON s.ComponentId = c.Id" : string.Empty;
         p.Add("Limit", filter.PageSize);
         p.Add("Offset", filter.Offset);
 
-        var items = (await conn.QueryAsync<ComponentListItemDto>(
-            $@"SELECT
+        await using var result = await conn.QueryMultipleAsync(new CommandDefinition(
+            $@"{(narrowed ? $@"SELECT c.Id INTO #hits FROM Components c {filterJoin} WHERE {whereSql};
+               SELECT COUNT_BIG(*) FROM #hits;" : $"SELECT COUNT_BIG(*) FROM Components c WHERE {whereSql};")}
+               WITH PageIds AS (
+                 SELECT c.Id FROM Components c {(narrowed ? "INNER JOIN #hits h ON h.Id = c.Id" : $"WHERE {whereSql}")}
+                 ORDER BY {orderCol} {orderDir}, c.Id {orderDir}
+                 OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY
+               )
+               SELECT
                  c.Id, c.ComponentCode, c.InternalPartNumber, c.ManufacturerPartNumber, c.Sku,
                  c.Name, c.Description, c.CategoryId, cat.NameEn AS CategoryNameEn, cat.NameTr AS CategoryNameTr,
                  c.ManufacturerId, m.Name AS ManufacturerName, c.PackageId, pkg.Name AS PackageName,
@@ -80,9 +94,10 @@ public sealed class ComponentService : BaseService
                LEFT JOIN Manufacturers m ON m.Id = c.ManufacturerId
                LEFT JOIN Packages pkg ON pkg.Id = c.PackageId
                LEFT JOIN vw_ComponentStockSummary s ON s.ComponentId = c.Id
-               WHERE {whereSql}
-               ORDER BY {orderCol} {orderDir}
-               OFFSET @Offset ROWS FETCH NEXT @Limit ROWS ONLY", p)).ToList();
+               INNER JOIN PageIds page ON page.Id = c.Id
+               ORDER BY {orderCol} {orderDir}, c.Id {orderDir}", p, cancellationToken: ct));
+        var total = await result.ReadSingleAsync<long>();
+        var items = (await result.ReadAsync<ComponentListItemDto>()).ToList();
 
         return Success(PagedResponse<ComponentListItemDto>.Create(items, filter.Page, filter.PageSize, total));
     }
@@ -138,7 +153,35 @@ public sealed class ComponentService : BaseService
 
     public async Task<ServiceResult<ComponentDetailDto>> CreateAsync(SaveComponentRequest req, CancellationToken ct)
     {
+        if (Check(req) is { } problem) return Failure<ComponentDetailDto>(problem.Code!, problem.Message!, problem.StatusCode);
         await using var scope = await _txManager.BeginAsync(ct: ct);
+        if (await IsDuplicateAsync(scope, req, null)) return Failure<ComponentDetailDto>("DUPLICATE_PART", "MPN already registered for this manufacturer.", 409);
+        var id = await InsertAsync(scope, req);
+        await scope.CommitAsync(ct);
+        var detail = await GetByIdAsync(id, ct);
+        return detail.Succeeded ? Created(detail.Data!, "Component created.") : detail;
+    }
+
+    // The same number may exist at another manufacturer. Without a manufacturer it cannot be judged.
+    internal static async Task<bool> IsDuplicateAsync(IDbTransactionScope scope, SaveComponentRequest req, long? id) =>
+        req.ManufacturerId.HasValue && await scope.Connection.ExecuteScalarAsync<int>(
+            @"SELECT COUNT(*) FROM Components WITH (UPDLOCK, HOLDLOCK) WHERE ManufacturerPartNumber = @mpn AND ManufacturerId = @ManufacturerId
+              AND Status <> N'Archived' AND (@id IS NULL OR Id <> @id)", new { mpn = req.ManufacturerPartNumber.Trim(), req.ManufacturerId, id }, scope.Transaction) > 0;
+
+    private static ServiceResult? Check(SaveComponentRequest req)
+    {
+        if (!(string.IsNullOrWhiteSpace(req.DatasheetUrl) || SecurityHelper.IsWebLink(req.DatasheetUrl)) ||
+            !(string.IsNullOrWhiteSpace(req.ProductImageUrl) || SecurityHelper.IsWebLink(req.ProductImageUrl)))
+            return Failure("UNSAFE_URL", "Use a plain http or https address.", 422);
+        if (string.IsNullOrWhiteSpace(req.Name) || string.IsNullOrWhiteSpace(req.ManufacturerPartNumber) || req.Currency.Length != 3 ||
+            req.MinimumStock < 0 || req.TargetStock < 0 || req.UnitCost < 0 || req.ReorderLevel < 0 || decimal.Round(req.UnitCost, 4) != req.UnitCost ||
+            req.Status is not ("Active" or "Inactive" or "Archived"))
+            return Failure("VALIDATION_ERROR", "Check names, currency, stock limits and price.", 422);
+        return null;
+    }
+
+    internal static async Task<long> InsertAsync(IDbTransactionScope scope, SaveComponentRequest req)
+    {
         var now = DateTime.UtcNow;
         var sku = string.IsNullOrWhiteSpace(req.Sku) ? SecurityHelper.GenerateCode("CMP", 4) : req.Sku.Trim();
         var compCode = SecurityHelper.GenerateCode("RM", 4);
@@ -182,7 +225,7 @@ public sealed class ComponentService : BaseService
                 Currency = req.Currency.ToUpperInvariant(),
                 req.PrimaryValue,
                 PrimaryValueNormalized = normVal,
-                PrimaryUnit = baseUnit ?? req.PrimaryUnit,
+                PrimaryUnit = req.PrimaryUnit ?? baseUnit,
                 req.DatasheetUrl,
                 req.ProductImageUrl,
                 req.Barcode,
@@ -207,17 +250,20 @@ public sealed class ComponentService : BaseService
                 scope.Transaction);
         }
 
-        await scope.CommitAsync(ct);
-        var detail = await GetByIdAsync(id, ct);
-        return detail.Succeeded ? Created(detail.Data!, "Component created.") : detail;
+        return id;
     }
 
     public async Task<ServiceResult<ComponentDetailDto>> UpdateAsync(long id, SaveComponentRequest req, CancellationToken ct)
     {
+        if (Check(req) is { } problem) return Failure<ComponentDetailDto>(problem.Code!, problem.Message!, problem.StatusCode);
         await using var scope = await _txManager.BeginAsync(ct: ct);
+        if (req.Status.Trim().Equals("Archived", StringComparison.OrdinalIgnoreCase) &&
+            await scope.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Reels WITH (HOLDLOCK) WHERE ComponentId = @id AND CurrentQuantity > 0", new { id }, scope.Transaction) > 0)
+            return Failure<ComponentDetailDto>("CONFLICT", "Component has stock.", 409);
         var exists = await scope.Connection.ExecuteScalarAsync<long>("SELECT COUNT(1) FROM Components WHERE Id = @Id", new { Id = id }, scope.Transaction);
         if (exists == 0)
             return Failure<ComponentDetailDto>("NOT_FOUND", "Component not found.", 404);
+        if (await IsDuplicateAsync(scope, req, id)) return Failure<ComponentDetailDto>("DUPLICATE_PART", "MPN already registered for this manufacturer.", 409);
 
         var (normVal, baseUnit) = EngineeringUnitHelper.TryNormalize(req.PrimaryValue, req.PrimaryUnit);
         await scope.Connection.ExecuteAsync(
@@ -254,7 +300,7 @@ public sealed class ComponentService : BaseService
                 Currency = req.Currency.ToUpperInvariant(),
                 req.PrimaryValue,
                 PrimaryValueNormalized = normVal,
-                PrimaryUnit = baseUnit ?? req.PrimaryUnit,
+                PrimaryUnit = req.PrimaryUnit ?? baseUnit,
                 req.DatasheetUrl,
                 req.ProductImageUrl,
                 req.Barcode,
@@ -278,14 +324,22 @@ public sealed class ComponentService : BaseService
     {
         await using var conn = await _dbFactory.OpenConnectionAsync(ct);
         var affected = await conn.ExecuteAsync(
-            "UPDATE Components SET Status = 'Archived', UpdatedAt = @Now WHERE Id = @Id",
+            @"UPDATE Components SET Status = 'Archived', UpdatedAt = @Now WHERE Id = @Id
+              AND NOT EXISTS (SELECT 1 FROM Reels WITH (HOLDLOCK) WHERE ComponentId = @Id AND CurrentQuantity > 0)",
             new { Id = id, Now = DateTime.UtcNow });
+        if (affected == 0 && await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Components WHERE Id = @id", new { id }) > 0)
+            return Failure("CONFLICT", "Component has stock.", 409);
         return affected == 0 ? Failure("NOT_FOUND", "Component not found.", 404) : Success("Component archived.");
     }
 
     public async Task<ServiceResult> SaveAttributesAsync(long componentId, IReadOnlyList<SaveAttributeItem> attributes, CancellationToken ct)
     {
+        if (attributes.Any(a => a is null)) return Failure("BAD_REQUEST", "Empty attribute.", 400);
+        if (attributes.GroupBy(a => a.AttributeKey.Trim(), StringComparer.OrdinalIgnoreCase).Any(g => g.Count() > 1))
+            return Failure("VALIDATION_ERROR", "Attribute names must be unique.", 422);
         await using var scope = await _txManager.BeginAsync(ct: ct);
+        if (await scope.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Components WITH (UPDLOCK) WHERE Id = @componentId", new { componentId }, scope.Transaction) == 0)
+            return Failure("NOT_FOUND", "Component not found.", 404);
         await scope.Connection.ExecuteAsync("DELETE FROM ComponentAttributes WHERE ComponentId = @Id", new { Id = componentId }, scope.Transaction);
         await SaveAttributesInternalAsync(scope.Connection, scope.Transaction, componentId, attributes);
         await scope.CommitAsync(ct);
@@ -298,6 +352,8 @@ public sealed class ComponentService : BaseService
             return Failure("INVALID_ALTERNATIVE", "A component cannot be an alternative to itself.", 422);
 
         await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        if (await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Components WHERE Id IN (@componentId, @alt)", new { componentId, alt = req.AlternativeComponentId }) != 2)
+            return Failure("NOT_FOUND", "Component not found.", 404);
         await conn.ExecuteAsync(
             @"INSERT INTO ComponentAlternatives (ComponentId, AlternativeComponentId, MatchType, Notes, CreatedAt)
               VALUES (@ComponentId, @AltId, @MatchType, @Notes, @Now)",
@@ -309,16 +365,61 @@ public sealed class ComponentService : BaseService
     {
         if (!string.IsNullOrWhiteSpace(req.SourceUrl))
         {
-            var (safe, reason) = await SecurityHelper.ValidateExternalUrlAsync(req.SourceUrl, ct);
-            if (!safe) return Failure("UNSAFE_URL", reason ?? "Invalid datasheet URL.", 422);
+            if (!SecurityHelper.IsWebLink(req.SourceUrl)) return Failure("UNSAFE_URL", "Use a plain http or https address.", 422);
         }
 
         await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        if (await conn.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Components WHERE Id = @componentId", new { componentId }) == 0)
+            return Failure("NOT_FOUND", "Component not found.", 404);
         await conn.ExecuteAsync(
             @"INSERT INTO Datasheets (ComponentId, Title, SourceUrl, Version, IsPrimary, CreatedAt)
               VALUES (@ComponentId, @Title, @SourceUrl, @Version, @IsPrimary, @Now)",
             new { ComponentId = componentId, req.Title, req.SourceUrl, req.Version, IsPrimary = req.IsPrimary ? 1 : 0, Now = DateTime.UtcNow });
         return Success("Datasheet added.");
+    }
+
+    public async Task<ServiceResult> RemoveLinkAsync(long componentId, long linkId, bool datasheet, CancellationToken ct)
+    {
+        await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        var removed = await conn.ExecuteAsync(datasheet
+            ? "DELETE FROM Datasheets WHERE Id = @linkId AND ComponentId = @componentId"
+            : "DELETE FROM ComponentAlternatives WHERE Id = @linkId AND ComponentId = @componentId", new { componentId, linkId });
+        return removed == 1 ? Success("Removed.") : Failure("NOT_FOUND", "Link not found.", 404);
+    }
+
+    public async Task<ServiceResult> UpdateCategoryAsync(long id, SaveCategoryRequest req, CancellationToken ct)
+    {
+        await using var scope = await _txManager.BeginAsync(ct: ct);
+        if (req.ParentId is not null && await scope.Connection.ExecuteScalarAsync<int>(
+            @"WITH up AS (SELECT Id, ParentId FROM Categories WHERE Id = @ParentId UNION ALL SELECT c.Id, c.ParentId FROM Categories c JOIN up ON c.Id = up.ParentId)
+              SELECT COUNT(*) FROM up WHERE Id = @id", new { id, req.ParentId }, scope.Transaction) > 0)
+            return Failure("VALIDATION_ERROR", "A category cannot be its own parent.", 422);
+        var changed = await scope.Connection.ExecuteAsync(
+            @"UPDATE Categories SET ParentId = @ParentId, Slug = COALESCE(@Slug, Slug), NameEn = @NameEn, NameTr = @NameTr, DescriptionEn = @DescriptionEn, DescriptionTr = @DescriptionTr,
+                  SortOrder = @SortOrder, IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME() WHERE Id = @id",
+            new { id, req.ParentId, Slug = string.IsNullOrWhiteSpace(req.Slug) ? null : req.Slug.Trim().ToLowerInvariant(), NameEn = req.NameEn.Trim(), NameTr = req.NameTr.Trim(),
+                req.DescriptionEn, req.DescriptionTr, req.SortOrder, req.IsActive }, scope.Transaction);
+        if (changed != 1) return Failure("NOT_FOUND", "Category not found.", 404);
+        await scope.CommitAsync(ct);
+        return Success("Category updated.");
+    }
+
+    public async Task<ServiceResult> UpdateManufacturerAsync(long id, SaveManufacturerRequest req, CancellationToken ct)
+    {
+        await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        return await conn.ExecuteAsync(
+            "UPDATE Manufacturers SET Name = @Name, Website = @Website, Country = @Country, Notes = @Notes, IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME() WHERE Id = @id",
+            new { id, Name = req.Name.Trim(), req.Website, req.Country, req.Notes, req.IsActive }) == 1 ? Success("Manufacturer updated.") : Failure("NOT_FOUND", "Manufacturer not found.", 404);
+    }
+
+    public async Task<ServiceResult> UpdatePackageAsync(long id, SavePackageRequest req, CancellationToken ct)
+    {
+        await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        return await conn.ExecuteAsync(
+            @"UPDATE Packages SET Name = @Name, Footprint = @Footprint, MountingType = @MountingType, PinCount = @PinCount, DimensionsMm = @DimensionsMm,
+                  Description = @Description, IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME() WHERE Id = @id",
+            new { id, Name = req.Name.Trim(), req.Footprint, req.MountingType, req.PinCount, req.DimensionsMm, req.Description, req.IsActive }) == 1
+            ? Success("Package updated.") : Failure("NOT_FOUND", "Package not found.", 404);
     }
 
     // Master Data: Categories, Manufacturers, Packages
@@ -400,7 +501,7 @@ public sealed class ComponentService : BaseService
                     ComponentId = componentId,
                     Key = attr.AttributeKey.Trim().ToLowerInvariant(),
                     Val = attr.DisplayValue.Trim(),
-                    Num = normVal,
+                    Num = EngineeringUnitHelper.TryNormalize(attr.DisplayValue.Split(' ')[0]).NormalizedValue,
                     attr.Unit,
                     Norm = normVal,
                     BaseUnit = baseUnit

@@ -1,25 +1,21 @@
 # Third-Party Notices
 
-ReelManager 1.0.0 is licensed under **GNU AGPL-3.0** and uses the following open-source libraries (all verified compatible):
+ReelManager 4.5.0 is licensed under **GNU AGPL-3.0**. It uses the open-source packages below. Exact versions are in the lock files.
 
-## .NET Backend Packages
-- **Dapper** — Apache-2.0
-- **Microsoft.Data.Sqlite** — MIT
-- **MySqlConnector** — MIT
-- **Microsoft.AspNetCore.Authentication.JwtBearer** — MIT
-- **Swashbuckle.AspNetCore** — MIT
-- **Serilog / Serilog.AspNetCore** — Apache-2.0
-- **FluentValidation** — Apache-2.0
-- **Otp.NET** — MIT
-- **BCrypt.Net-Next** — MIT
-- **QRCoder** — MIT
-- **ClosedXML** — MIT
-- **MailKit / MimeKit** — MIT
-- **AWSSDK.S3** — Apache-2.0
+## Server
+- **Dapper**, **Serilog** and its sinks, **SixLabors.Fonts 1.0.0** (through ClosedXML) — Apache-2.0
+- **Microsoft.Data.SqlClient**, **Microsoft.Extensions.Hosting.WindowsServices**, **Microsoft.AspNetCore.Authentication.JwtBearer**, **Microsoft.IdentityModel**, **Microsoft.Bcl.Cryptography**, **System.Security.Cryptography.Pkcs** — MIT
+- **Swashbuckle.AspNetCore**, **Microsoft.OpenApi**, **Otp.NET**, **BCrypt.Net-Next**, **QRCoder**, **ClosedXML**, **ExcelNumberFormat**, **RBush**, **DocumentFormat.OpenXml**, **MailKit / MimeKit** — MIT
 
-## Frontend & Desktop Packages
-- **React / React DOM / React Router** — MIT
-- **Vite / TypeScript / Tailwind CSS** — MIT
-- **TanStack Query / Zustand / i18next / react-i18next** — MIT
-- **Lucide React** — ISC
-- **Electron / electron-builder** — MIT
+## Web and desktop
+- **React**, **React DOM**, **React Router**, **Zustand**, **i18next**, **react-i18next**, **@microsoft/signalr**, **Vite**, **Tailwind CSS**, **Electron**, **electron-builder** — MIT
+- **Font Awesome Free** — icons CC BY 4.0, code MIT
+- **IBM Plex Sans** and **IBM Plex Mono** (Fontsource packages) — SIL Open Font License 1.1
+- **TypeScript** — Apache-2.0
+
+## Tests only
+- **xUnit**, **Playwright** - Apache-2.0
+- **Microsoft.NET.Test.Sdk** - MIT
+- **axe-core** - MPL-2.0
+
+Keep the license files that ship with Electron, Chromium, .NET and the packages above. SQL Server has separate Microsoft license terms. This summary is not legal advice and does not replace a license review of transitive packages.

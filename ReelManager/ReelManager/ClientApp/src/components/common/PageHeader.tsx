@@ -10,9 +10,9 @@ export function PageHeader({
   actions?: React.ReactNode;
 }) {
   return (
-    <div className="flex flex-wrap items-start justify-between gap-4 mb-6">
+    <div className="flex flex-wrap items-start justify-between gap-4 mb-5">
       <div>
-        <h1 className="text-2xl font-bold tracking-tight" style={{ color: 'var(--rm-ink)' }}>
+        <h1 className="text-xl font-semibold" style={{ color: 'var(--rm-ink)' }}>
           {title}
         </h1>
         {subtitle && (

@@ -28,28 +28,32 @@
   <ItemGroup>
     <!-- Data Access: Microsoft SQL Server via Microsoft.Data.SqlClient + Dapper + ADO.NET (NO Entity Framework) -->
     <PackageReference Include="Dapper" Version="2.1.66" />
+    <PackageReference Include="Microsoft.Extensions.Hosting.WindowsServices" Version="10.0.16" />
     <PackageReference Include="Microsoft.Data.SqlClient" Version="8.0.0" />
 
     <!-- Auth, MFA, Crypto -->
-    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.15" />
+    <PackageReference Include="Microsoft.AspNetCore.Authentication.JwtBearer" Version="10.0.16" />
     <PackageReference Include="Otp.NET" Version="1.4.0" />
     <PackageReference Include="BCrypt.Net-Next" Version="4.0.3" />
 
     <!-- OpenAPI / Swagger -->
     <PackageReference Include="Swashbuckle.AspNetCore" Version="9.0.6" />
 
-    <!-- Logging & Validation -->
+    <!-- Logging -->
     <PackageReference Include="Serilog.AspNetCore" Version="9.0.0" />
     <PackageReference Include="Serilog.Sinks.Console" Version="6.0.0" />
     <PackageReference Include="Serilog.Sinks.File" Version="6.0.0" />
-    <PackageReference Include="FluentValidation" Version="11.11.0" />
 
-    <!-- Barcode, Export, Email, Storage -->
+    <!-- Barcode, export, email -->
     <PackageReference Include="QRCoder" Version="1.6.0" />
     <PackageReference Include="ClosedXML" Version="0.104.2" />
     <PackageReference Include="MailKit" Version="5.0.0" />
-    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.15" />
-    <PackageReference Include="AWSSDK.S3" Version="3.7.415" />
+    <PackageReference Include="Microsoft.Bcl.Cryptography" Version="10.0.16" />
+    <PackageReference Include="System.Security.Cryptography.Pkcs" Version="10.0.16" />
+  </ItemGroup>
+
+  <ItemGroup>
+    <InternalsVisibleTo Include="ReelManager.Tests" />
   </ItemGroup>
 
   <!-- Embed SQL scripts as content so Installer & Updater can execute them reliably -->

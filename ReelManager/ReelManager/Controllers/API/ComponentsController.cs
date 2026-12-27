@@ -51,6 +51,14 @@ public sealed class ComponentsController : BaseApiController
     [RequirePermission(Permissions.ComponentsManage)]
     public async Task<IActionResult> AddDatasheet(long id, [FromBody] AddDatasheetRequest request, CancellationToken ct) =>
         FromResult(await _components.AddDatasheetAsync(id, request, ct));
+
+    [HttpDelete("{id:long}/alternatives/{linkId:long}")]
+    [RequirePermission(Permissions.ComponentsManage)]
+    public async Task<IActionResult> RemoveAlternative(long id, long linkId, CancellationToken ct) => FromResult(await _components.RemoveLinkAsync(id, linkId, false, ct));
+
+    [HttpDelete("{id:long}/datasheets/{linkId:long}")]
+    [RequirePermission(Permissions.ComponentsManage)]
+    public async Task<IActionResult> RemoveDatasheet(long id, long linkId, CancellationToken ct) => FromResult(await _components.RemoveLinkAsync(id, linkId, true, ct));
 }
 
 [Route("api/categories")]
@@ -66,6 +74,10 @@ public sealed class CategoriesController : BaseApiController
     [HttpPost]
     [RequirePermission(Permissions.ComponentsManage)]
     public async Task<IActionResult> Create([FromBody] SaveCategoryRequest request, CancellationToken ct) => FromResult(await _components.CreateCategoryAsync(request, ct));
+
+    [HttpPut("{id:long}")]
+    [RequirePermission(Permissions.ComponentsManage)]
+    public async Task<IActionResult> Update(long id, [FromBody] SaveCategoryRequest request, CancellationToken ct) => FromResult(await _components.UpdateCategoryAsync(id, request, ct));
 }
 
 [Route("api/manufacturers")]
@@ -81,6 +93,10 @@ public sealed class ManufacturersController : BaseApiController
     [HttpPost]
     [RequirePermission(Permissions.ComponentsManage)]
     public async Task<IActionResult> Create([FromBody] SaveManufacturerRequest request, CancellationToken ct) => FromResult(await _components.CreateManufacturerAsync(request, ct));
+
+    [HttpPut("{id:long}")]
+    [RequirePermission(Permissions.ComponentsManage)]
+    public async Task<IActionResult> Update(long id, [FromBody] SaveManufacturerRequest request, CancellationToken ct) => FromResult(await _components.UpdateManufacturerAsync(id, request, ct));
 }
 
 [Route("api/packages")]
@@ -96,4 +112,24 @@ public sealed class PackagesController : BaseApiController
     [HttpPost]
     [RequirePermission(Permissions.ComponentsManage)]
     public async Task<IActionResult> Create([FromBody] SavePackageRequest request, CancellationToken ct) => FromResult(await _components.CreatePackageAsync(request, ct));
+
+    [HttpPut("{id:long}")]
+    [RequirePermission(Permissions.ComponentsManage)]
+    public async Task<IActionResult> Update(long id, [FromBody] SavePackageRequest request, CancellationToken ct) => FromResult(await _components.UpdatePackageAsync(id, request, ct));
+}
+
+[Route("api/import")]
+[RequirePermission(Permissions.ToolsImport)]
+[RequirePermission(Permissions.ComponentsManage)]
+[RequirePermission(Permissions.InventoryOperate)]
+public sealed class ImportController(ComponentImportService importer) : BaseApiController
+{
+    [HttpPost("components")]
+    [Consumes("multipart/form-data")]
+    [RequestSizeLimit(2200000)]
+    public async Task<IActionResult> Import(IFormFile file, [FromForm] long warehouseId, CancellationToken ct)
+    {
+        var result = await importer.ImportAsync(file, warehouseId, CurrentUserId, ct);
+        return FromResult(result);
+    }
 }

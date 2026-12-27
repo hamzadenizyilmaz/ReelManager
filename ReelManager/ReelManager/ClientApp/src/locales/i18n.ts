@@ -1,172 +1,46 @@
 import i18n from 'i18next';
-import { initReactI18next } from 'react-i18next';
+import { initReactI18next, useTranslation } from 'react-i18next';
+import en from './en.json';
+import tr from './tr.json';
 
-const resources = {
-  en: {
-    translation: {
-      appName: 'ReelManager',
-      tagline: 'Electronics Component, Reel & Production Management',
-      nav: {
-        workspace: 'Workspace',
-        dashboard: 'Dashboard',
-        notifications: 'Notifications',
-        activity: 'Recent Activity',
-        componentsSection: 'Component Management',
-        allComponents: 'All Components',
-        reels: 'Reel Management',
-        categories: 'Categories',
-        manufacturers: 'Manufacturers',
-        packages: 'Packages & Footprints',
-        inventorySection: 'Inventory Management',
-        stockOverview: 'Stock Overview',
-        warehouses: 'Warehouses',
-        locations: 'Storage Locations',
-        stockMovements: 'Stock Movements',
-        reservations: 'Reservations',
-        stockCounts: 'Stock Counting',
-        lowStock: 'Low Stock',
-        expiring: 'Expiring Stock',
-        quarantine: 'Quarantine Stock',
-        engineeringSection: 'Engineering',
-        projects: 'Projects',
-        bom: 'BOM Management',
-        productionOrders: 'Production Orders',
-        procurementSection: 'Procurement',
-        suppliers: 'Suppliers',
-        purchaseOrders: 'Purchase Orders',
-        toolsSection: 'Tools & Integrations',
-        componentFinder: 'Component Finder',
-        scanner: 'Barcode & QR Scanner',
-        labelStudio: 'Label Studio',
-        reports: 'Reports & Export',
-        integrations: 'Integrations',
-        adminSection: 'Administration',
-        users: 'Users & Roles',
-        apiKeys: 'API Keys & Webhooks',
-        auditLogs: 'Audit & Security Logs',
-        backup: 'Backup & Restore',
-        updates: 'Update Center',
-        settings: 'System Settings',
-        systemHealth: 'System Health',
-        account: 'Account & Security',
-        logout: 'Sign Out'
-      },
-      common: {
-        search: 'Search...',
-        add: 'Add New',
-        save: 'Save',
-        cancel: 'Cancel',
-        refresh: 'Refresh',
-        exportCsv: 'Export CSV',
-        exportXlsx: 'Export Excel',
-        loading: 'Loading...',
-        noData: 'No records found.',
-        status: 'Status',
-        actions: 'Actions',
-        quantity: 'Quantity',
-        available: 'Available',
-        reserved: 'Reserved',
-        warehouse: 'Warehouse',
-        location: 'Location'
-      },
-      auth: {
-        signInTitle: 'Sign in to ReelManager',
-        signInSubtitle: 'Enter your credentials to access your electronics inventory platform.',
-        identifier: 'Email or Username',
-        password: 'Password',
-        totpCode: 'Two-Factor Code (6 digits)',
-        signIn: 'Sign In',
-        signingIn: 'Signing in...'
-      }
-    }
-  },
-  tr: {
-    translation: {
-      appName: 'ReelManager',
-      tagline: 'Elektronik Komponent, Makara ve Üretim Yönetimi',
-      nav: {
-        workspace: 'Çalışma Alanı',
-        dashboard: 'Kontrol Paneli',
-        notifications: 'Bildirimler',
-        activity: 'Son Hareketler',
-        componentsSection: 'Komponent Yönetimi',
-        allComponents: 'Tüm Komponentler',
-        reels: 'Makara Yönetimi',
-        categories: 'Kategoriler',
-        manufacturers: 'Üreticiler',
-        packages: 'Kılıf ve Footprint',
-        inventorySection: 'Envanter Yönetimi',
-        stockOverview: 'Stok Özeti',
-        warehouses: 'Depolar',
-        locations: 'Depo Lokasyonları',
-        stockMovements: 'Stok Hareketleri',
-        reservations: 'Rezervasyonlar',
-        stockCounts: 'Stok Sayımı',
-        lowStock: 'Düşük Stok',
-        expiring: 'Son Kullanım Yaklaşan',
-        quarantine: 'Karantina Stoku',
-        engineeringSection: 'Mühendislik',
-        projects: 'Projeler',
-        bom: 'BOM Yönetimi',
-        productionOrders: 'Üretim Emirleri',
-        procurementSection: 'Satın Alma',
-        suppliers: 'Tedarikçiler',
-        purchaseOrders: 'Satın Alma Siparişleri',
-        toolsSection: 'Araçlar ve Entegrasyonlar',
-        componentFinder: 'Komponent Arama',
-        scanner: 'Barkod ve QR Okuyucu',
-        labelStudio: 'Etiket Stüdyosu',
-        reports: 'Raporlar ve Dışa Aktarım',
-        integrations: 'Entegrasyonlar',
-        adminSection: 'Yönetim',
-        users: 'Kullanıcılar ve Roller',
-        apiKeys: 'API Anahtarları ve Webhooks',
-        auditLogs: 'Denetim ve Güvenlik Kayıtları',
-        backup: 'Yedekleme ve Geri Yükleme',
-        updates: 'Güncelleme Merkezi',
-        settings: 'Sistem Ayarları',
-        systemHealth: 'Sistem Sağlığı',
-        account: 'Hesap ve Güvenlik',
-        logout: 'Çıkış Yap'
-      },
-      common: {
-        search: 'Ara...',
-        add: 'Yeni Ekle',
-        save: 'Kaydet',
-        cancel: 'İptal',
-        refresh: 'Yenile',
-        exportCsv: 'CSV İndir',
-        exportXlsx: 'Excel İndir',
-        loading: 'Yükleniyor...',
-        noData: 'Kayıt bulunamadı.',
-        status: 'Durum',
-        actions: 'İşlemler',
-        quantity: 'Miktar',
-        available: 'Kullanılabilir',
-        reserved: 'Rezerve',
-        warehouse: 'Depo',
-        location: 'Lokasyon'
-      },
-      auth: {
-        signInTitle: 'ReelManager Giriş',
-        signInSubtitle: 'Elektronik envanter platformuna erişmek için bilgilerinizi girin.',
-        identifier: 'E-posta veya Kullanıcı Adı',
-        password: 'Parola',
-        totpCode: 'İki Aşamalı Doğrulama Kodu (6 hane)',
-        signIn: 'Giriş Yap',
-        signingIn: 'Giriş yapılıyor...'
-      }
-    }
+// English source texts are the keys. en.json only names values the server stores as codes. A missing Turkish text falls back to readable English, and tests/i18n.mjs reports it.
+export type Language = 'en' | 'tr';
+const saved = localStorage.getItem('rm_lang');
+const initial: Language = saved === 'tr' || saved === 'en' ? saved : navigator.language.toLowerCase().startsWith('tr') ? 'tr' : 'en';
+
+void i18n.use(initReactI18next).init({
+  resources: { en: { translation: en }, tr: { translation: tr } },
+  lng: initial, fallbackLng: 'en', keySeparator: false, nsSeparator: false,
+  returnEmptyString: false, interpolation: { escapeValue: false }
+});
+document.documentElement.lang = initial;
+
+export function setLanguage(language: Language) {
+  localStorage.setItem('rm_lang', language);
+  document.documentElement.lang = language;
+  void i18n.changeLanguage(language);
+}
+
+/** Marks a text for extraction where no translation function is available, such as column definitions. */
+export const k = (text: string) => text;
+
+const locale = () => (i18n.language === 'tr' ? 'tr-TR' : 'en-GB');
+export const format = {
+  number: (value: unknown, digits = 0) => value == null ? '–' : Number(value).toLocaleString(locale(), { maximumFractionDigits: digits }),
+  money: (value: unknown, currency?: string | null, digits = 2) =>
+    value == null ? '–' : `${Number(value).toLocaleString(locale(), { minimumFractionDigits: 2, maximumFractionDigits: digits })}${currency ? ' ' + currency : ''}`,
+  time: (value: unknown) => value ? new Date(String(value)).toLocaleString(locale(), { dateStyle: 'short', timeStyle: 'short' }) : '–',
+  // Dates without a time are stored as midnight UTC. Local time zones must not move them to another day.
+  day: (value: unknown) => value ? new Date(String(value)).toLocaleDateString(locale(), { timeZone: 'UTC' }) : '–',
+  bytes: (value: unknown) => {
+    let size = Number(value ?? 0), unit = 0;
+    while (size >= 1024 && unit < 4) { size /= 1024; unit++; }
+    return `${size.toLocaleString(locale(), { maximumFractionDigits: unit ? 1 : 0 })} ${['B', 'KB', 'MB', 'GB', 'TB'][unit]}`;
   }
 };
 
-const savedLang = localStorage.getItem('rm_lang') || 'en';
-
-i18n.use(initReactI18next).init({
-  resources,
-  lng: savedLang,
-  fallbackLng: 'en',
-  interpolation: { escapeValue: false }
-});
-
+export function useT() {
+  const { t } = useTranslation();
+  return t as unknown as (text: string, values?: Record<string, unknown>) => string;
+}
 export default i18n;

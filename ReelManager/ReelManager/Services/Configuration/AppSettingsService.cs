@@ -16,12 +16,12 @@ public sealed class AppSettingsService : IAppSettingsService
 
     private static readonly HashSet<string> SecretKeyFragments = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Password", "SigningKey", "Secret", "ApiKey", "AccessKey", "SecretKey", "ConnectionStrings"
+        ":Password", "SigningKey", "Secret", "ApiKey", "AccessKey", "SecretKey", "ConnectionStrings"
     };
 
     private static readonly HashSet<string> RestartRequiredPrefixes = new(StringComparer.OrdinalIgnoreCase)
     {
-        "Database:", "ConnectionStrings:", "Authentication:Jwt:SigningKey", "ReverseProxy:", "AllowedHosts"
+        "ConnectionStrings:", "Authentication:Jwt:SigningKey", "ReverseProxy:", "AllowedHosts"
     };
 
     private readonly IConfigurationRoot _configRoot;
@@ -94,7 +94,8 @@ public sealed class AppSettingsService : IAppSettingsService
     {
         lock (_tokenLock)
         {
-            if (File.Exists(_setupTokenPath))
+            // An unattended setup page must not stay open forever with the same token.
+            if (File.Exists(_setupTokenPath) && File.GetLastWriteTimeUtc(_setupTokenPath) > DateTime.UtcNow.AddHours(-24))
             {
                 var existing = File.ReadAllText(_setupTokenPath).Trim();
                 if (!string.IsNullOrWhiteSpace(existing))
@@ -102,6 +103,7 @@ public sealed class AppSettingsService : IAppSettingsService
             }
             var token = SecurityHelper.GenerateSecureToken(24);
             File.WriteAllText(_setupTokenPath, token);
+            if (!OperatingSystem.IsWindows()) File.SetUnixFileMode(_setupTokenPath, UnixFileMode.UserRead | UnixFileMode.UserWrite);
             return token;
         }
     }
@@ -144,29 +146,46 @@ public sealed class AppSettingsService : IAppSettingsService
         var restartRequired = false;
         var validationErrors = new List<string>();
 
+        try
+        {
         await _writer.MutateAsync(AppSettingsFilePath, doc =>
         {
             foreach (var (keyPath, rawValue) in updates)
             {
-                if (string.IsNullOrWhiteSpace(keyPath)) continue;
                 if (rawValue == MaskedValue) continue;
-                if (keyPath.StartsWith("Installation:", StringComparison.OrdinalIgnoreCase)) continue;
-
-                SetNestedValue(doc, keyPath.Trim(), rawValue);
+                var parts = keyPath.Split(':');
+                if (!CanEdit(keyPath) || parts.Any(string.IsNullOrWhiteSpace))
+                    throw new ValidationDomainException("Invalid setting key.", code: "SETTING_INVALID");
+                var current = doc;
+                foreach (var part in parts[..^1])
+                    current = current[part] as JsonObject ?? throw new ValidationDomainException("Unknown setting.", code: "SETTING_INVALID");
+                var leaf = parts[^1];
+                if (current[leaf] is not JsonValue value || rawValue is null)
+                    throw new ValidationDomainException("Select an existing scalar setting.", code: "SETTING_INVALID");
+                if (value.TryGetValue<string>(out _)) current[leaf] = rawValue.Trim();
+                else if (value.TryGetValue<bool>(out _) && bool.TryParse(rawValue, out var flag)) current[leaf] = flag;
+                else if (value.TryGetValue<int>(out _) && int.TryParse(rawValue, out var number)) current[leaf] = number;
+                else throw new ValidationDomainException("Invalid setting type.", code: "SETTING_INVALID");
                 updatedKeys.Add(keyPath.Trim());
                 if (RestartRequiredPrefixes.Any(p => keyPath.StartsWith(p, StringComparison.OrdinalIgnoreCase)))
                     restartRequired = true;
             }
 
+            if (updatedKeys.Count == 0) throw new ValidationDomainException("No changes supplied.", code: "SETTING_INVALID");
             var validation = _validator.ValidateDocument(doc, requireInstalledSecrets: IsInstalled);
             if (!validation.IsValid)
             {
                 validationErrors.AddRange(validation.Errors);
-                throw new ValidationDomainException("Configuration validation failed.", validation.Errors);
+                throw new ValidationDomainException("Configuration validation failed.", validation.Errors, "SETTING_INVALID");
             }
 
             return Task.CompletedTask;
         }, ct);
+        }
+        catch (Exception ex) when (ex is IOException or UnauthorizedAccessException or JsonException)
+        {
+            throw new DomainException("CONFIG_WRITE_FAILED", ex.Message, 500);
+        }
 
         _configRoot.Reload();
         return new SettingsPatchResult(true, restartRequired, updatedKeys, validationErrors);
@@ -186,6 +205,10 @@ public sealed class AppSettingsService : IAppSettingsService
             var app = EnsureObject(doc, "Application");
             app["Name"] = appName.Trim();
             app["BaseUrl"] = baseUrl.Trim();
+            // Requests for other host names are refused, so the public address given in the setup has to be on the list.
+            var hosts = (doc["AllowedHosts"]?.GetValue<string>() ?? string.Empty).Split(';', StringSplitOptions.RemoveEmptyEntries | StringSplitOptions.TrimEntries).ToList();
+            if (Uri.TryCreate(baseUrl.Trim(), UriKind.Absolute, out var address) && !hosts.Contains("*") && !hosts.Contains(address.Host, StringComparer.OrdinalIgnoreCase))
+                doc["AllowedHosts"] = string.Join(';', hosts.Append(address.Host));
             app["DefaultLanguage"] = defaultLanguage.Trim();
             app["TimeZone"] = timeZone.Trim();
             app["DefaultCurrency"] = defaultCurrency.Trim().ToUpperInvariant();
@@ -225,36 +248,6 @@ public sealed class AppSettingsService : IAppSettingsService
         return created;
     }
 
-    private static void SetNestedValue(JsonObject root, string colonPath, string? rawValue)
-    {
-        var parts = colonPath.Split(':', StringSplitOptions.RemoveEmptyEntries);
-        if (parts.Length == 0) return;
-
-        var current = root;
-        for (var i = 0; i < parts.Length - 1; i++)
-        {
-            current = EnsureObject(current, parts[i]);
-        }
-
-        var leafKey = parts[^1];
-        if (rawValue is null)
-        {
-            current[leafKey] = null;
-        }
-        else if (bool.TryParse(rawValue, out var b))
-        {
-            current[leafKey] = b;
-        }
-        else if (int.TryParse(rawValue, out var n))
-        {
-            current[leafKey] = n;
-        }
-        else
-        {
-            current[leafKey] = rawValue;
-        }
-    }
-
     private static void FlattenObject(JsonObject obj, string prefix, List<MaskedSettingEntry> output)
     {
         foreach (var (key, node) in obj)
@@ -268,7 +261,7 @@ public sealed class AppSettingsService : IAppSettingsService
             {
                 var section = path.Split(':')[0];
                 var str = string.Join(", ", arr.Select(a => a?.ToString() ?? string.Empty));
-                output.Add(new MaskedSettingEntry(section, path, str, IsSecretKey(path), IsRestartKey(path)));
+                output.Add(new MaskedSettingEntry(section, path, IsSecretKey(path) ? MaskedValue : str, IsSecretKey(path), IsRestartKey(path)));
             }
             else
             {
@@ -276,10 +269,21 @@ public sealed class AppSettingsService : IAppSettingsService
                 var isSecret = IsSecretKey(path);
                 var raw = node?.ToString() ?? string.Empty;
                 var display = isSecret && !string.IsNullOrWhiteSpace(raw) ? MaskedValue : raw;
-                output.Add(new MaskedSettingEntry(section, path, display, isSecret, IsRestartKey(path)));
+                output.Add(new MaskedSettingEntry(section, path, display, isSecret, IsRestartKey(path), node is JsonValue && CanEdit(path)));
             }
         }
     }
+
+    // Keep bootstrap, host, connection and filesystem trust settings out of runtime edits.
+    private static bool CanEdit(string path) => path is
+        "Application:Name" or "Application:DefaultLanguage" or "Application:DefaultCurrency" or
+        "Database:CommandTimeout" or "Smtp:Enabled" or "Smtp:Host" or "Smtp:Port" or
+        "Smtp:Username" or "Smtp:Password" or "Smtp:SenderAddress" or "Smtp:SenderName" or
+        "Security:MaximumLoginAttempts" or "Security:LockoutMinutes" or "Security:PasswordPolicy:MinimumLength" or
+        "Security:PasswordPolicy:RequireSpecialCharacter" or "Authentication:Cookie:ExpirationMinutes" or
+        "Inventory:DefaultAllocationStrategy" or "Inventory:EnableLowStockNotifications" or "Inventory:EnableExpirationNotifications" or "Inventory:ExpirationWarningDays" or
+        "Reporting:MaximumExportRows" or "Backup:ScheduledBackup" or "Backup:ScheduledHourUtc" or "Backup:RetentionDays" or
+        "BackgroundServices:AuditRetentionDays" or "Updates:Enabled";
 
     private static bool IsSecretKey(string path) =>
         SecretKeyFragments.Any(f => path.Contains(f, StringComparison.OrdinalIgnoreCase));

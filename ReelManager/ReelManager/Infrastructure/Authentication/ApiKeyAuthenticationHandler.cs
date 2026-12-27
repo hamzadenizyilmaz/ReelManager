@@ -44,7 +44,7 @@ public sealed class ApiKeyAuthenticationHandler : AuthenticationHandler<Authenti
             @"SELECT k.Id, k.UserId, k.ScopesJson, k.IsActive, k.ExpiresAt, u.Email, u.Username, u.IsActive AS UserActive
               FROM ApiKeys k
               INNER JOIN Users u ON u.Id = k.UserId
-              WHERE k.KeyHash = @KeyHash",
+              WHERE k.KeyHash = @KeyHash AND u.MustChangePassword = 0",
             new { KeyHash = keyHash });
 
         if (record is null || !record.IsActive || !record.UserActive)
@@ -66,8 +66,13 @@ public sealed class ApiKeyAuthenticationHandler : AuthenticationHandler<Authenti
         };
 
         var scopes = JsonSerializer.Deserialize<string[]>(record.ScopesJson) ?? Array.Empty<string>();
+        var (roles, permissions) = await Services.Authentication.AuthService.GetUserRolesAndPermissionsAsync(conn, record.UserId);
         foreach (var scope in scopes)
-            claims.Add(new Claim("perm", scope));
+        {
+            if (Permissions.All.Any(p => p.Code == scope) &&
+                (roles.Contains("SuperAdmin") || permissions.Contains(scope)))
+                claims.Add(new Claim("perm", scope));
+        }
 
         var identity = new ClaimsIdentity(claims, SchemeName);
         var principal = new ClaimsPrincipal(identity);

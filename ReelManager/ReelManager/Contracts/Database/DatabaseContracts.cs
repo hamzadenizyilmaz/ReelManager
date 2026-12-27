@@ -29,6 +29,7 @@ public interface IDatabaseSchemaManager
     Task<DatabaseTestResult> TestConnectionAsync(string connectionString, CancellationToken ct = default);
     Task<SchemaApplyResult> ApplyInstallScriptsAsync(string connectionString, CancellationToken ct = default);
     Task<SchemaApplyResult> ApplyUpdateScriptsAsync(string connectionString, CancellationToken ct = default);
+    Task<SchemaApplyResult> ValidateScriptsAsync(CancellationToken ct = default);
     Task<SchemaStatusResult> GetSchemaStatusAsync(CancellationToken ct = default);
 }
 

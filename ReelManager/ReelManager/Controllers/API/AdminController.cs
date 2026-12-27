@@ -1,4 +1,3 @@
-using System.Runtime.InteropServices;
 using ReelManager.Contracts.Configuration;
 using ReelManager.Contracts.Database;
 using ReelManager.Infrastructure.Authorization;
@@ -6,6 +5,8 @@ using ReelManager.Services.Backup;
 using ReelManager.Services.Database;
 using ReelManager.Services.System;
 using ReelManager.Services.Updates;
+using ReelManager.Services.Operations;
+using ReelManager.Services.Webhooks;
 
 namespace ReelManager.Controllers.API;
 
@@ -14,13 +15,53 @@ namespace ReelManager.Controllers.API;
 public sealed class UsersController : BaseApiController
 {
     private readonly SystemAdminService _admin;
-    public UsersController(SystemAdminService admin) => _admin = admin;
+    private readonly UserAdminService _accounts;
+    public UsersController(SystemAdminService admin, UserAdminService accounts) => (_admin, _accounts) = (admin, accounts);
+
+    public sealed record ActiveState(bool IsActive);
+
+    [HttpPut("{userId:long}")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Update(long userId, [FromBody] UserEdit edit, CancellationToken ct) => FromResult(await _accounts.UpdateAsync(CurrentUserId!.Value, userId, edit, ct));
+
+    [HttpPut("{userId:long}/active")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> SetActive(long userId, [FromBody] ActiveState state, CancellationToken ct) => FromResult(await _accounts.SetActiveAsync(CurrentUserId!.Value, userId, state.IsActive, ct));
+
+    [HttpPost("{userId:long}/unlock")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Unlock(long userId, CancellationToken ct) => FromResult(await _accounts.UnlockAsync(CurrentUserId!.Value, userId, ct));
+
+    [HttpPost("{userId:long}/password")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> ResetPassword(long userId, [FromBody] TemporaryPassword request, CancellationToken ct) => FromResult(await _accounts.ResetPasswordAsync(CurrentUserId!.Value, userId, request.Password, ct));
+
+    [HttpPost("{userId:long}/mfa/reset")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> ResetMfa(long userId, CancellationToken ct) => FromResult(await _accounts.ResetMfaAsync(CurrentUserId!.Value, userId, ct));
+
+    [HttpDelete("{userId:long}/sessions")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> EndSessions(long userId, CancellationToken ct) => FromResult(await _accounts.EndSessionsAsync(CurrentUserId!.Value, userId, ct));
+
+    [HttpGet("sessions")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Sessions(CancellationToken ct) => FromResult(await _accounts.ListSessionsAsync(ct));
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _admin.ListUsersAsync(ct));
 
+    [HttpPut("{userId:long}/role")]
+    [RequirePermission(Permissions.RolesManage)]
+    [Authorize(Policy = "UserSession", Roles = "SuperAdmin")]
+    public async Task<IActionResult> AssignRole(long userId, [FromBody] RoleAssignment request, CancellationToken ct) =>
+        CurrentUserId is long actor ? FromResult(await _admin.AssignRoleAsync(actor, userId, request, ct)) : Forbid();
+
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateUserRequest req, CancellationToken ct) => FromResult(await _admin.CreateUserAsync(req, ct));
+    [Authorize(Policy = "UserSession")]
+    [RequirePermission(Permissions.RolesManage)]
+    public async Task<IActionResult> Create([FromBody] CreateUserRequest req, CancellationToken ct) =>
+        CurrentUserId is long actor ? FromResult(await _admin.CreateUserAsync(req, actor, ct)) : Forbid();
 }
 
 [Route("api/roles")]
@@ -29,6 +70,20 @@ public sealed class RolesController : BaseApiController
 {
     private readonly SystemAdminService _admin;
     public RolesController(SystemAdminService admin) => _admin = admin;
+
+    [HttpPost]
+    [Authorize(Policy = "UserSession", Roles = "SuperAdmin")]
+    public async Task<IActionResult> Create([FromBody] RoleEdit request, CancellationToken ct) =>
+        FromResult(await _admin.SaveRoleAsync(null, request, ct));
+
+    [HttpPut("{id:long}")]
+    [Authorize(Policy = "UserSession", Roles = "SuperAdmin")]
+    public async Task<IActionResult> Edit(long id, [FromBody] RoleEdit request, CancellationToken ct) =>
+        FromResult(await _admin.SaveRoleAsync(id, request, ct));
+
+    [HttpDelete("{id:long}")]
+    [Authorize(Policy = "UserSession", Roles = "SuperAdmin")]
+    public async Task<IActionResult> Delete(long id, CancellationToken ct) => FromResult(await _admin.DeleteRoleAsync(id, ct));
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _admin.ListRolesAsync(ct));
@@ -47,6 +102,7 @@ public sealed class PermissionsController : BaseApiController
 
 [Route("api/api-keys")]
 [RequirePermission(Permissions.ApiKeysManage)]
+[Authorize(Policy = "UserSession")]
 public sealed class ApiKeysController : BaseApiController
 {
     private readonly SystemAdminService _admin;
@@ -66,14 +122,33 @@ public sealed class ApiKeysController : BaseApiController
 [RequirePermission(Permissions.WebhooksManage)]
 public sealed class WebhooksController : BaseApiController
 {
-    private readonly SystemAdminService _admin;
-    public WebhooksController(SystemAdminService admin) => _admin = admin;
+    private readonly WebhookService _hooks;
+    public WebhooksController(WebhookService hooks) => _hooks = hooks;
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _admin.ListWebhooksAsync(ct));
+    public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _hooks.ListAsync(ct));
+
+    [HttpGet("events")]
+    public IActionResult Events() => FromResult(ServiceResult<IReadOnlyList<string>>.Ok(WebhookEvents.All));
+
+    [HttpGet("deliveries")]
+    public async Task<IActionResult> Deliveries([FromQuery] long? webhookId, [FromQuery] bool failedOnly, CancellationToken ct) => FromResult(await _hooks.DeliveriesAsync(webhookId, failedOnly, ct));
 
     [HttpPost]
-    public async Task<IActionResult> Create([FromBody] CreateWebhookRequest req, CancellationToken ct) => FromResult(await _admin.CreateWebhookAsync(CurrentUserId!.Value, req, ct));
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Create([FromBody] SaveWebhookRequest req, CancellationToken ct) => FromResult(await _hooks.CreateAsync(CurrentUserId!.Value, req, ct));
+
+    [HttpPut("{id:long}")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Update(long id, [FromBody] SaveWebhookRequest req, CancellationToken ct) => FromResult(await _hooks.UpdateAsync(id, req, ct));
+
+    [HttpDelete("{id:long}")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Delete(long id, CancellationToken ct) => FromResult(await _hooks.DeleteAsync(id, ct));
+
+    [HttpPost("{id:long}/test")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Test(long id, CancellationToken ct) => FromResult(await _hooks.TestAsync(id, ct));
 }
 
 [Route("api/audit")]
@@ -84,7 +159,7 @@ public sealed class AuditController : BaseApiController
     public AuditController(SystemAdminService admin) => _admin = admin;
 
     [HttpGet]
-    public async Task<IActionResult> AuditLogs([FromQuery] int limit = 100, CancellationToken ct = default) => FromResult(await _admin.ListAuditLogsAsync(limit, ct));
+    public async Task<IActionResult> AuditLogs([FromQuery] AuditFilter filter, CancellationToken ct) => FromResult(await _admin.ListAuditLogsAsync(filter, ct));
 
     [HttpGet("security")]
     public async Task<IActionResult> SecurityEvents([FromQuery] int limit = 100, CancellationToken ct = default) => FromResult(await _admin.ListSecurityEventsAsync(limit, ct));
@@ -105,13 +180,16 @@ public sealed class SettingsController : BaseApiController
     }
 
     [HttpPut]
+    [Authorize(Policy = "UserSession")]
     public async Task<IActionResult> Update([FromBody] List<UpdateSettingRequest> updates, CancellationToken ct)
     {
+        if (updates.Any(u => u?.SettingKey is null)) return FromResult(ServiceResult.Fail("BAD_REQUEST", "Every item needs a setting key.", 400));
         var dict = new Dictionary<string, string?>(StringComparer.OrdinalIgnoreCase);
         foreach (var item in updates)
             dict[item.SettingKey] = item.SettingValue;
 
         var res = await _settings.UpdateSettingsAsync(dict, ct);
+        if (!res.Succeeded) return FromResult(ServiceResult.Fail("SETTING_INVALID", "Settings were not saved.", 422));
         return Ok(ApiResponse<SettingsPatchResult>.Ok(res, res.RestartRequired ? "Settings saved. Restart required for some changes." : "Settings saved to appsettings.json.", CorrelationId));
     }
 }
@@ -124,7 +202,8 @@ public sealed class NotificationsController : BaseApiController
     public NotificationsController(SystemAdminService admin) => _admin = admin;
 
     [HttpGet]
-    public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _admin.ListNotificationsAsync(CurrentUserId!.Value, ct));
+    public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _admin.ListNotificationsAsync(CurrentUserId!.Value,
+        User.IsInRole("SuperAdmin") || User.HasClaim("perm", Permissions.InventoryView), ct));
 
     [HttpPost("{id:long}/read")]
     public async Task<IActionResult> MarkRead(long id, CancellationToken ct) => FromResult(await _admin.MarkNotificationReadAsync(CurrentUserId!.Value, id, ct));
@@ -136,6 +215,12 @@ public sealed class IntegrationsController : BaseApiController
 {
     private readonly SystemAdminService _admin;
     public IntegrationsController(SystemAdminService admin) => _admin = admin;
+
+    [HttpPut("{id:long}")]
+    [Authorize(Policy = "UserSession")]
+    [RequirePermission(Permissions.IntegrationsManage)]
+    public async Task<IActionResult> Update(long id, [FromBody] SystemAdminService.ProviderOptions options, CancellationToken ct) =>
+        FromResult(await _admin.UpdateProviderAsync(id, options, ct));
 
     [HttpGet]
     public async Task<IActionResult> List(CancellationToken ct) => FromResult(await _admin.ListIntegrationsAsync(ct));
@@ -159,12 +244,31 @@ public sealed class BackupController : BaseApiController
     {
         var res = await _backup.GetBackupFileAsync(id, ct);
         if (!res.Succeeded) return FromResult(res);
-        return PhysicalFile(res.Data.FilePath, "application/zip", res.Data.FileName);
+        return File(res.Data.Stream, "application/octet-stream", res.Data.FileName);
     }
 
+    [HttpDelete("{id:long}")]
+    [Authorize(Policy = "UserSession")]
+    public async Task<IActionResult> Delete(long id, CancellationToken ct) => FromResult(await _backup.DeleteBackupAsync(id, ct));
+
+    [HttpPost("{id:long}/verify")]
+    public async Task<IActionResult> Verify(long id, CancellationToken ct) => FromResult(await _backup.VerifyBackupAsync(id, ct));
+
+    public sealed record RestoreRequest(string? CurrentPassword);
+
     [HttpPost("{id:long}/restore")]
-    public async Task<IActionResult> Restore(long id, CancellationToken ct) =>
-        FromResult(await _backup.ValidateAndRestoreBackupAsync(id, ct));
+    [Microsoft.AspNetCore.RateLimiting.EnableRateLimiting("login")]
+    [Authorize(Policy = "UserSession", Roles = "SuperAdmin")]
+    public async Task<IActionResult> Restore([FromServices] MaintenanceGate gate, [FromBody] RestoreRequest request, long id, [FromHeader(Name = "X-Confirm-Restore")] string? confirmation, CancellationToken ct)
+    {
+        if (confirmation != $"RESTORE-{id}")
+            return FromResult(ServiceResult.Fail("RESTORE_CONFIRMATION", "Explicit restore confirmation required.", 400));
+        if (CurrentUserId is not long actor || !await _backup.ConfirmOperatorAsync(actor, request.CurrentPassword ?? "", ct))
+            return FromResult(ServiceResult.Fail("INVALID_PASSWORD", "Incorrect password.", 400));
+        if (!await gate.TryPromoteAsync(TimeSpan.FromSeconds(15), ct))
+            return FromResult(ServiceResult.Fail("MAINTENANCE_BUSY", "Stop other requests before restoring.", 503));
+        return FromResult(await _backup.ValidateAndRestoreBackupAsync(id, ct));
+    }
 }
 
 [Route("api/updates")]
@@ -187,13 +291,12 @@ public sealed class MigrationController : BaseApiController
     public MigrationController(LegacyMigrationService migration) => _migration = migration;
 
     [HttpPost("legacy")]
-    public async Task<IActionResult> RunLegacy([FromBody] LegacyMigrationRequest req, CancellationToken ct) => FromResult(await _migration.RunAsync(req, ct));
+    public async Task<IActionResult> RunLegacy([FromBody] LegacyMigrationRequest req, CancellationToken ct) => FromResult(await _migration.RunAsync(req, CurrentUserId, ct));
 }
 
 [Route("api/system")]
 public sealed class SystemController : BaseApiController
 {
-    private static readonly DateTime StartedAtUtc = DateTime.UtcNow;
     private readonly IAppSettingsService _settings;
     private readonly IDatabaseSchemaManager _schema;
 
@@ -207,24 +310,10 @@ public sealed class SystemController : BaseApiController
     [AllowAnonymous]
     public async Task<IActionResult> Health(CancellationToken ct)
     {
-        var sw = System.Diagnostics.Stopwatch.StartNew();
-        var schema = await _schema.GetSchemaStatusAsync(ct);
-        sw.Stop();
-        return Ok(ApiResponse<object>.Ok(new
+        var ready = !_settings.IsInstalled || (await _schema.GetSchemaStatusAsync(ct)).IsInstalled;
+        return StatusCode(ready ? 200 : 503, ApiResponse<object>.Ok(new
         {
-            Status = "Healthy",
-            Installed = _settings.IsInstalled,
-            DatabaseEngine = "Microsoft SQL Server",
-            DatabaseConfigured = schema.IsConfigured,
-            DatabaseReady = schema.IsInstalled,
-            DatabaseName = schema.DatabaseName,
-            ServerVersion = schema.ServerVersion,
-            ServerEdition = schema.ServerEdition,
-            CompatibilityLevel = schema.CompatibilityLevel,
-            SchemaVersion = schema.CurrentVersion,
-            ConnectionLatencyMs = sw.ElapsedMilliseconds,
-            Version = _settings.Application.Version,
-            UptimeSeconds = (long)(DateTime.UtcNow - StartedAtUtc).TotalSeconds
+            Status = !ready ? "Unavailable" : _settings.IsInstalled ? "Healthy" : "Setup"
         }, correlationId: CorrelationId));
     }
 
@@ -235,26 +324,25 @@ public sealed class SystemController : BaseApiController
         {
             Product = _settings.Application.Name,
             Version = _settings.Application.Version,
-            License = "AGPL-3.0",
-            Runtime = RuntimeInformation.FrameworkDescription,
-            Os = RuntimeInformation.OSDescription,
-            Architecture = RuntimeInformation.OSArchitecture.ToString()
+            License = "AGPL-3.0"
         }, correlationId: CorrelationId));
 
     [HttpGet]
     [RequirePermission(Permissions.SystemHealthView)]
-    public async Task<IActionResult> Info(CancellationToken ct)
-    {
-        var schema = await _schema.GetSchemaStatusAsync(ct);
-        return Ok(ApiResponse<object>.Ok(new
-        {
-            Product = _settings.Application.Name,
-            Version = _settings.Application.Version,
-            Runtime = RuntimeInformation.FrameworkDescription,
-            Os = RuntimeInformation.OSDescription,
-            Architecture = RuntimeInformation.OSArchitecture.ToString(),
-            UptimeSeconds = (long)(DateTime.UtcNow - StartedAtUtc).TotalSeconds,
-            Schema = schema
-        }, correlationId: CorrelationId));
-    }
+    public async Task<IActionResult> Info([FromServices] HealthService health, CancellationToken ct) => FromResult(await health.SnapshotAsync(ct));
+
+    [HttpGet("errors")]
+    [Authorize]
+    public IActionResult Errors() => FromResult(ServiceResult<IReadOnlyList<ErrorDefinition>>.Ok(ErrorCatalog.Entries));
+
+    [HttpPost("maintenance")]
+    [Authorize(Policy = "UserSession")]
+    [RequirePermission(Permissions.SettingsManage)]
+    public async Task<IActionResult> RunMaintenance([FromServices] MaintenanceService maintenance, [FromServices] JobMonitor jobs, CancellationToken ct) =>
+        await maintenance.RunAsync(ct) ? FromResult(ServiceResult<IReadOnlyList<JobState>>.Ok(jobs.States)) : FailureResponse("MAINTENANCE_BUSY", 503);
+
+    [HttpPost("migrations")]
+    [Authorize(Policy = "UserSession", Roles = "SuperAdmin")]
+    public async Task<IActionResult> ApplyMigrations([FromServices] HealthService health, [FromServices] MaintenanceGate gate, CancellationToken ct) =>
+        await gate.TryPromoteAsync(TimeSpan.FromSeconds(15), ct) ? FromResult(await health.ApplyMigrationsAsync(ct)) : FailureResponse("MAINTENANCE_BUSY", 503);
 }

@@ -1,5 +1,6 @@
 using Microsoft.AspNetCore.RateLimiting;
 using ReelManager.DTOs;
+using ReelManager.Infrastructure.Authentication;
 using ReelManager.Services.Authentication;
 
 namespace ReelManager.Controllers.API;
@@ -27,22 +28,14 @@ public sealed class AuthController : BaseApiController
 
         if (!string.IsNullOrWhiteSpace(result.Data.CookieToken))
         {
-            var authOpts = _authOptions.CurrentValue;
-            Response.Cookies.Append(authOpts.Cookie.Name, result.Data.CookieToken, new CookieOptions
-            {
-                HttpOnly = true,
-                Secure = Request.IsHttps,
-                SameSite = SameSiteMode.Strict,
-                Path = "/",
-                Expires = DateTimeOffset.UtcNow.AddMinutes(Math.Max(15, authOpts.Cookie.ExpirationMinutes))
-            });
+            SessionCookie.Append(HttpContext, _authOptions.CurrentValue.Cookie, result.Data.CookieToken);
         }
 
         return Ok(ApiResponse<LoginResultDto>.Ok(result.Data.Payload, result.Message, CorrelationId));
     }
 
     [HttpPost("logout")]
-    [Authorize]
+    [Authorize(Policy = "UserSession")]
     public async Task<IActionResult> Logout(CancellationToken ct)
     {
         if (CurrentUserId.HasValue)
@@ -51,13 +44,7 @@ public sealed class AuthController : BaseApiController
             await _auth.LogoutAsync(CurrentUserId.Value, sid, ct);
         }
 
-        Response.Cookies.Delete(_authOptions.CurrentValue.Cookie.Name, new CookieOptions
-        {
-            HttpOnly = true,
-            Secure = Request.IsHttps,
-            SameSite = SameSiteMode.Strict,
-            Path = "/"
-        });
+        SessionCookie.Delete(HttpContext, _authOptions.CurrentValue.Cookie);
 
         return Ok(ApiResponse.Ok("Logged out successfully.", CorrelationId));
     }
@@ -73,29 +60,19 @@ public sealed class AuthController : BaseApiController
     [HttpPost("forgot-password")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
-    public IActionResult ForgotPassword([FromBody] ForgotPasswordRequest request)
-    {
-        // Always return uniform response to prevent user enumeration
-        return Ok(ApiResponse.Ok("If an account with that email exists, password reset instructions have been processed.", CorrelationId));
-    }
+    public async Task<IActionResult> ForgotPassword([FromBody] ForgotPasswordRequest request,
+        [FromServices] PasswordResetService recovery, CancellationToken ct) =>
+        FromResult(await recovery.RequestAsync(request.Email, ct));
 
     [HttpPost("reset-password")]
     [AllowAnonymous]
     [EnableRateLimiting("login")]
-    public IActionResult ResetPassword([FromBody] ResetPasswordRequest request)
-    {
-        return StatusCode(400, new ErrorResponse
-        {
-            Status = 400,
-            Code = "INVALID_RESET_TOKEN",
-            Title = "Invalid or Expired Reset Token",
-            Detail = "The provided password reset token is invalid or has expired.",
-            CorrelationId = CorrelationId
-        });
-    }
+    public async Task<IActionResult> ResetPassword([FromBody] ResetPasswordRequest request,
+        [FromServices] PasswordResetService recovery, CancellationToken ct) =>
+        FromResult(await recovery.ResetAsync(request, ct));
 
     [HttpPost("mfa/setup")]
-    [Authorize]
+    [Authorize(Policy = "UserSession")]
     public async Task<IActionResult> SetupMfa(CancellationToken ct)
     {
         var result = await _auth.BeginMfaSetupAsync(CurrentUserId!.Value, ct);
@@ -103,7 +80,8 @@ public sealed class AuthController : BaseApiController
     }
 
     [HttpPost("mfa/verify")]
-    [Authorize]
+    [Authorize(Policy = "UserSession")]
+    [EnableRateLimiting("login")]
     public async Task<IActionResult> VerifyMfa([FromBody] MfaVerifyRequest request, CancellationToken ct)
     {
         var result = await _auth.VerifyAndEnableMfaAsync(CurrentUserId!.Value, request.Code, ct);
@@ -111,10 +89,11 @@ public sealed class AuthController : BaseApiController
     }
 
     [HttpPost("mfa/disable")]
-    [Authorize]
-    public async Task<IActionResult> DisableMfa(CancellationToken ct)
+    [Authorize(Policy = "UserSession")]
+    [EnableRateLimiting("login")]
+    public async Task<IActionResult> DisableMfa([FromBody] DisableMfaRequest request, CancellationToken ct)
     {
-        var result = await _auth.DisableMfaAsync(CurrentUserId!.Value, ct);
+        var result = await _auth.DisableMfaAsync(CurrentUserId!.Value, request.CurrentPassword, ct);
         return FromResult(result);
     }
 }

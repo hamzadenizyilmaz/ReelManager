@@ -4,7 +4,7 @@ using ReelManager.Services.Authentication;
 namespace ReelManager.Controllers.API;
 
 [Route("api/account")]
-[Authorize]
+[Authorize(Policy = "UserSession")]
 public sealed class AccountController : BaseApiController
 {
     private readonly AuthService _auth;

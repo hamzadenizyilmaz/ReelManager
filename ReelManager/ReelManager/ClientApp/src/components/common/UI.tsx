@@ -1,5 +1,8 @@
 export { PageHeader } from './PageHeader';
 export { Card } from './Card';
-export { StatCard, Badge } from './StatCard';
+export { Badge } from './Badge';
 export { Modal } from '../dialogs/Modal';
-export { EmptyState, LoadingState, PermissionGuard, ToastHost } from '../feedback/Feedback';
+export { FormDialog, type Field, type Values } from '../dialogs/FormDialog';
+export { DataTable, Action, SearchBox, Filter, type Column } from '../data/DataTable';
+export { CrudPage } from '../data/CrudPage';
+export { EmptyState, LoadingState, ToastHost, ErrorBoundary } from '../feedback/Feedback';

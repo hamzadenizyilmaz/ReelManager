@@ -66,6 +66,11 @@ public sealed class UpdateProfileRequest
     public string Theme { get; set; } = "system";
 }
 
+public sealed class DisableMfaRequest
+{
+    [Required] public string CurrentPassword { get; set; } = string.Empty;
+}
+
 public sealed class MfaVerifyRequest
 {
     [Required] public string Code { get; set; } = string.Empty;
@@ -74,6 +79,7 @@ public sealed class MfaVerifyRequest
 public sealed record MfaSetupDto(
     string SecretKey,
     string OtpAuthUri,
+    string QrPng,
     IReadOnlyList<string> RecoveryCodes);
 
 public sealed record UserSessionDto(

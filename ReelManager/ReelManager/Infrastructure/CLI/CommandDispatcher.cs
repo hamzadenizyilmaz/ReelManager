@@ -16,7 +16,7 @@ public static class CommandDispatcher
     private static readonly HashSet<string> CliRoots = new(StringComparer.OrdinalIgnoreCase)
     {
         "--help", "-h", "help", "--version", "-v", "version",
-        "install", "configure", "doctor", "server", "auth",
+        "install", "doctor", "server", "auth",
         "component", "reel", "stock", "warehouse", "location",
         "project", "bom", "production", "procurement", "supplier",
         "report", "import", "export", "database", "backup", "update", "system"
@@ -31,7 +31,7 @@ public static class CommandDispatcher
             args[0].StartsWith("--contentRoot", StringComparison.OrdinalIgnoreCase))
             return false;
 
-        return CliRoots.Contains(args[0]);
+        return CliRoots.Contains(args[0]) || !args[0].StartsWith("--", StringComparison.Ordinal);
     }
 
     public static async Task<int> ExecuteAsync(string[] args, IServiceProvider services)
@@ -51,23 +51,32 @@ public static class CommandDispatcher
                 "database" => await RunDatabaseAsync(sub, args, services, jsonMode),
                 "backup" => await RunBackupAsync(sub, args, services, jsonMode),
                 "update" => await RunUpdateAsync(services),
-                "system" => sub == "version" ? PrintVersion(jsonMode) : await RunDatabaseAsync("status", args, services, jsonMode),
+                "system" when sub == "version" => PrintVersion(jsonMode),
+                "system" when sub == "health" => await RunDatabaseAsync("status", args, services, jsonMode),
                 "server" or "auth" or "component" or "reel" or "stock" or "warehouse" or "location" or "project" or "bom" or "production" or "procurement" or "supplier" or "report" or "import" or "export"
                     => await RemoteApiCommands.ExecuteAsync(cmd, sub, args, services),
-                _ => PrintHelp()
+                _ => Unknown(jsonMode)
             };
         }
         catch (Exception ex)
         {
-            CliOutputFormatter.WriteError(ex.Message, jsonMode);
+            // The type and SQL number identify the cause. Messages may contain connection details and stay hidden.
+            var detail = ex is SqlException sql ? $"SQL {sql.Number}" : ex is DomainException domain ? domain.Code : ex.GetType().Name;
+            CliOutputFormatter.WriteError($"Command failed ({detail}). Check configuration and service availability.", jsonMode, ex is DomainException { Code: var code } ? code : "CLI_FAILED");
             return 1;
         }
     }
 
+    private static int Unknown(bool jsonMode)
+    {
+        CliOutputFormatter.WriteError("Unsupported command. Run help for usage.", jsonMode, "CLI_UNKNOWN");
+        return 2;
+    }
+
     private static int PrintHelp()
     {
-        Console.WriteLine("""
-            ReelManager 4.5.0 — Electronics Component, Reel & Production Management Platform (AGPL-3.0)
+        Console.WriteLine($"""
+            ReelManager {ApplicationOptions.Current} — Electronics Component, Reel & Production Management Platform (AGPL-3.0)
             Database Engine: Microsoft SQL Server (Microsoft.Data.SqlClient + Dapper)
 
             Usage:
@@ -77,14 +86,14 @@ public static class CommandDispatcher
               ReelManager --help                   Show this help
 
             Local Maintenance Commands (reads/writes single appsettings.json):
-              ReelManager install [--db-host <host> --db-instance <inst> --db-port <port> --db-name <db> --db-integrated | --db-user <user> --db-pass <pass> --db-trust-cert --email <email> --username <user> --password-stdin]
+              ReelManager install [--db-host <host> --db-instance <inst> --db-port <port> --db-name <db> --db-integrated | --db-user <user> --db-password-env <variable> --db-trust-cert --email <email> --username <user> --password-stdin]
               ReelManager doctor [--json]          Check .NET runtime, appsettings.json, disk, and SQL Server readiness
               ReelManager database test|status|validate|migrate|info [--json]
-              ReelManager backup create|list|verify|restore [--id <backupId>] [--json]
+              ReelManager backup create|list|verify|delete|restore [--id <backupId> --confirm RESTORE-<backupId>] [--json]
               ReelManager update check             Check GitHub Releases for updates
               ReelManager system health|version    Inspect system status
 
-            REST API Commands (--server <url> --token <jwt> | --api-key <key>):
+            REST API Commands (--server <url> --api-key-env <variable> | --token-env <variable>):
               ReelManager server status | component list|search | reel list | warehouse list | location list | stock movements | bom list | production list
             """);
         return 0;
@@ -95,7 +104,7 @@ public static class CommandDispatcher
         var info = new
         {
             product = "ReelManager",
-            version = "4.5.0",
+            version = ApplicationOptions.Current,
             databaseEngine = "Microsoft SQL Server",
             license = "AGPL-3.0",
             runtime = RuntimeInformation.FrameworkDescription,
@@ -137,7 +146,7 @@ public static class CommandDispatcher
         var firstName = CliOutputFormatter.GetArgValue(args, "--first-name") ?? "System";
         var lastName = CliOutputFormatter.GetArgValue(args, "--last-name") ?? "Administrator";
         var password = args.Contains("--password-stdin", StringComparer.OrdinalIgnoreCase)
-            ? (await Console.In.ReadLineAsync())?.Trim() ?? string.Empty
+            ? (await Console.In.ReadLineAsync()) ?? string.Empty
             : PromptSecret("Admin Password (min 10 chars)");
 
         var integrated = args.Contains("--db-integrated", StringComparer.OrdinalIgnoreCase);
@@ -164,7 +173,9 @@ public static class CommandDispatcher
                 Database = CliOutputFormatter.GetArgValue(args, "--db-name") ?? "ReelManager",
                 IntegratedSecurity = integrated,
                 Username = CliOutputFormatter.GetArgValue(args, "--db-user"),
-                Password = CliOutputFormatter.GetArgValue(args, "--db-pass"),
+                Password = CliOutputFormatter.GetArgValue(args, "--db-password-env") is string variable
+                    ? Environment.GetEnvironmentVariable(variable)
+                    : CliOutputFormatter.GetArgValue(args, "--db-pass"),
                 Encrypt = encrypt,
                 TrustServerCertificate = trustCert,
                 CreateDatabaseIfNotExists = createDb
@@ -174,7 +185,7 @@ public static class CommandDispatcher
         var result = await installer.ExecuteInstallAsync(req, bypassTokenCheck: true, CancellationToken.None);
         if (jsonMode) CliOutputFormatter.WriteJson(result);
         else if (result.Succeeded) Console.WriteLine($"Installation completed! Version: {result.Data!.Version}, Database: {result.Data.DatabaseName} ({result.Data.ServerEdition})");
-        else CliOutputFormatter.WriteError($"{result.Code}: {result.Message}", false);
+        else CliOutputFormatter.WriteError(result.Message ?? "Installation failed.", false, result.Code ?? "CLI_FAILED");
 
         return result.Succeeded ? 0 : 1;
     }
@@ -186,6 +197,11 @@ public static class CommandDispatcher
 
         if (sub == "seed-benchmark")
         {
+            if (!args.Contains("--confirm-test-data", StringComparer.OrdinalIgnoreCase))
+            {
+                CliOutputFormatter.WriteError("This writes test components into the configured database. Add --confirm-test-data.", jsonMode, "CLI_ARGUMENT");
+                return 2;
+            }
             var count = int.TryParse(CliOutputFormatter.GetArgValue(args, "--count"), out var c) ? Math.Clamp(c, 100, 100000) : 10000;
             await using var conn = await dbFactory.OpenConnectionAsync();
             var catId = await conn.ExecuteScalarAsync<long>("SELECT TOP 1 Id FROM dbo.Categories ORDER BY Id ASC");
@@ -262,6 +278,14 @@ public static class CommandDispatcher
             return res.Success ? 0 : 1;
         }
 
+        if (sub == "validate")
+        {
+            var validation = await schema.ValidateScriptsAsync();
+            if (jsonMode) CliOutputFormatter.WriteJson(validation);
+            else Console.WriteLine(validation.ErrorMessage ?? $"Validated {validation.Scripts.Count} scripts.");
+            return validation.Success ? 0 : 1;
+        }
+        if (sub is not ("status" or "info")) return Unknown(jsonMode);
         var status = await schema.GetSchemaStatusAsync();
         if (jsonMode) CliOutputFormatter.WriteJson(status);
         else Console.WriteLine($"Microsoft SQL Server | Database: {status.DatabaseName ?? "N/A"} | Edition: {status.ServerEdition ?? "N/A"} | Installed: {status.IsInstalled} | Scripts: {status.AppliedScriptCount}");
@@ -285,13 +309,26 @@ public static class CommandDispatcher
             else Console.WriteLine(res.Succeeded ? "Backup verified." : $"Verify failed: {res.Message}");
             return res.Succeeded ? 0 : 1;
         }
+        if (sub == "delete" && long.TryParse(CliOutputFormatter.GetArgValue(args, "--id"), out var deleteId))
+        {
+            var res = await backup.DeleteBackupAsync(deleteId, CancellationToken.None);
+            if (jsonMode) CliOutputFormatter.WriteJson(res);
+            else Console.WriteLine(res.Succeeded ? "Backup deleted." : $"Delete failed: {res.Message}");
+            return res.Succeeded ? 0 : 1;
+        }
         if (sub == "restore" && long.TryParse(CliOutputFormatter.GetArgValue(args, "--id"), out var restoreId))
         {
+            if (CliOutputFormatter.GetArgValue(args, "--confirm") != $"RESTORE-{restoreId}")
+            {
+                CliOutputFormatter.WriteError("Restore requires --confirm RESTORE-<id>.", jsonMode, "CLI_ARGUMENT");
+                return 2;
+            }
             var res = await backup.ValidateAndRestoreBackupAsync(restoreId, CancellationToken.None);
             if (jsonMode) CliOutputFormatter.WriteJson(res);
             else Console.WriteLine(res.Succeeded ? "Database restored and verified." : $"Restore failed: {res.Message}");
             return res.Succeeded ? 0 : 1;
         }
+        if (sub != "list") return Unknown(jsonMode);
         var list = await backup.ListBackupsAsync(CancellationToken.None);
         CliOutputFormatter.WriteJson(list.Data ?? Array.Empty<object>());
         return 0;
@@ -301,6 +338,7 @@ public static class CommandDispatcher
     {
         var updates = services.GetRequiredService<UpdateCenterService>();
         var res = await updates.CheckForUpdatesAsync(CancellationToken.None);
+        if (!res.Succeeded) { CliOutputFormatter.WriteError("Update check failed.", true); return 1; }
         CliOutputFormatter.WriteJson(res.Data ?? new { });
         return 0;
     }

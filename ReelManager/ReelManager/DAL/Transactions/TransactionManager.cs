@@ -64,19 +64,15 @@ public sealed class TransactionManager : ITransactionManager
             _disposed = true;
             try
             {
-                if (!_completed)
+                if (!_completed && Transaction.Connection is not null)
                 {
                     await Transaction.RollbackAsync();
                 }
             }
-            catch
-            {
-                // Suppress rollback error on already-closed connections
-            }
             finally
             {
-                await Transaction.DisposeAsync();
-                await Connection.DisposeAsync();
+                try { await Transaction.DisposeAsync(); }
+                finally { await Connection.DisposeAsync(); }
             }
         }
     }

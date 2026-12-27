@@ -69,12 +69,17 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
         catch (Exception ex)
         {
             _logger.LogWarning(ex, "Microsoft SQL Server connection test failed.");
-            return new DatabaseTestResult(false, null, null, null, null, false, false, false, ex.Message);
+            return new DatabaseTestResult(false, null, null, null, null, false, false, false, "SQL Server connection failed.");
         }
     }
 
-    public Task<SchemaApplyResult> ApplyInstallScriptsAsync(string connectionString, CancellationToken ct = default) =>
-        ApplyDirectoryScriptsAsync(connectionString, Path.Combine(_scriptsRoot, "Install"), ct);
+    public async Task<SchemaApplyResult> ApplyInstallScriptsAsync(string connectionString, CancellationToken ct = default)
+    {
+        var install = await ApplyDirectoryScriptsAsync(connectionString, Path.Combine(_scriptsRoot, "Install"), ct);
+        if (!install.Success) return install;
+        var updates = await ApplyUpdateScriptsAsync(connectionString, ct);
+        return new SchemaApplyResult(updates.Success, install.Scripts.Concat(updates.Scripts).ToList(), updates.ErrorMessage);
+    }
 
     public Task<SchemaApplyResult> ApplyUpdateScriptsAsync(string connectionString, CancellationToken ct = default) =>
         ApplyDirectoryScriptsAsync(connectionString, Path.Combine(_scriptsRoot, "Updates"), ct);
@@ -83,7 +88,7 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
     {
         if (!Directory.Exists(directoryPath))
         {
-            return new SchemaApplyResult(true, Array.Empty<ScriptExecutionRecord>(), null);
+            return new SchemaApplyResult(false, Array.Empty<ScriptExecutionRecord>(), "Required migration scripts are missing.");
         }
 
         var files = Directory.GetFiles(directoryPath, "*.sql")
@@ -92,7 +97,7 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
 
         if (files.Count == 0)
         {
-            return new SchemaApplyResult(true, Array.Empty<ScriptExecutionRecord>(), null);
+            return new SchemaApplyResult(false, Array.Empty<ScriptExecutionRecord>(), "Required migration scripts are missing.");
         }
 
         var records = new List<ScriptExecutionRecord>();
@@ -104,7 +109,7 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
                 @"DECLARE @res INT;
                   EXEC @res = sp_getapplock @Resource = N'ReelManager_SchemaMigration', @LockMode = 'Exclusive', @LockOwner = 'Session', @LockTimeout = 30000;
                   SELECT @res;",
-                cancellationToken: ct));
+                commandTimeout: 60, cancellationToken: ct));
 
         if (lockResult < 0)
         {
@@ -129,8 +134,10 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
                 var sql = await File.ReadAllTextAsync(file, ct);
                 var checksum = SecurityHelper.Sha256Hex(sql);
 
-                if (appliedChecksums.TryGetValue(scriptName, out var existingChecksum) && existingChecksum == checksum)
+                if (appliedChecksums.TryGetValue(scriptName, out var existingChecksum))
                 {
+                    if (!MatchesScript(sql, existingChecksum))
+                        return new SchemaApplyResult(false, records, $"Applied migration checksum mismatch: {scriptName}.");
                     records.Add(new ScriptExecutionRecord(scriptName, checksum, false, true, 0, null));
                     continue;
                 }
@@ -145,7 +152,7 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
                     {
                         var trimmed = batch.Trim();
                         if (string.IsNullOrWhiteSpace(trimmed)) continue;
-                        await conn.ExecuteAsync(new CommandDefinition(trimmed, transaction: tx, commandTimeout: 120, cancellationToken: ct));
+                        await conn.ExecuteAsync(new CommandDefinition(trimmed, transaction: tx, commandTimeout: 1800, cancellationToken: ct));
                     }
 
                     await conn.ExecuteAsync(
@@ -155,7 +162,7 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
                             new
                             {
                                 ScriptName = scriptName,
-                                Version = "4.5.0",
+                                Version = ApplicationOptions.Current,
                                 Checksum = checksum,
                                 AppliedAt = DateTime.UtcNow
                             },
@@ -170,8 +177,8 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
                 {
                     sw.Stop();
                     _logger.LogError(ex, "Failed applying T-SQL script {ScriptName}", scriptName);
-                    records.Add(new ScriptExecutionRecord(scriptName, checksum, false, false, sw.ElapsedMilliseconds, ex.Message));
-                    return new SchemaApplyResult(false, records, $"Script {scriptName} failed: {ex.Message}");
+                    records.Add(new ScriptExecutionRecord(scriptName, checksum, false, false, sw.ElapsedMilliseconds, "Migration failed."));
+                    return new SchemaApplyResult(false, records, $"Script {scriptName} failed. Check server logs.");
                 }
             }
 
@@ -191,6 +198,49 @@ public sealed partial class DatabaseSchemaManager : IDatabaseSchemaManager
                 // Lock automatically releases when SQL session closes
             }
         }
+    }
+
+    private static bool MatchesScript(string text, string checksum)
+    {
+        var lf = text.Replace("\r\n", "\n", StringComparison.Ordinal);
+        // The original install bundle used LF with a final CRLF.
+        return checksum == SecurityHelper.Sha256Hex(text) ||
+               (lf.EndsWith('\n') && checksum == SecurityHelper.Sha256Hex(lf[..^1] + "\r\n")) ||
+               checksum == SecurityHelper.Sha256Hex(lf) ||
+               checksum == SecurityHelper.Sha256Hex(lf.Replace("\n", "\r\n", StringComparison.Ordinal));
+    }
+
+    // Validation is read-only. Check in both directions, including removed and pending scripts.
+    internal const string NotApplied = "Script not applied.";
+
+    public async Task<SchemaApplyResult> ValidateScriptsAsync(CancellationToken ct = default)
+    {
+        var state = await GetSchemaStatusAsync(ct);
+        var records = new List<ScriptExecutionRecord>();
+        if (!state.IsInstalled)
+            return new(false, records, "Database is unavailable or has no migration history.");
+        var applied = state.AppliedScripts.ToLookup(r => r.ScriptName, StringComparer.OrdinalIgnoreCase);
+        var names = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        foreach (var folder in new[] { "Install", "Updates" })
+        {
+            var directory = Path.Combine(_scriptsRoot, folder);
+            if (!Directory.Exists(directory) || !Directory.EnumerateFiles(directory, "*.sql").Any())
+                return new(false, records, $"Missing {folder} scripts.");
+            foreach (var file in Directory.EnumerateFiles(directory, "*.sql").Order(StringComparer.Ordinal))
+            {
+                var name = Path.GetFileName(file);
+                var sql = await File.ReadAllTextAsync(file, ct);
+                var rows = applied[name].ToList();
+                var error = !names.Add(name) || rows.Count > 1 ? "Duplicate script."
+                    : rows.Count == 0 || rows[0].Status != "Applied" ? NotApplied
+                    : !MatchesScript(sql, rows[0].Checksum) ? "Checksum mismatch." : null;
+                records.Add(new(name, SecurityHelper.Sha256Hex(sql), false, true, 0, error));
+            }
+        }
+        foreach (var row in state.AppliedScripts.Where(r => !names.Contains(r.ScriptName)))
+            records.Add(new(row.ScriptName, row.Checksum, false, true, 0, "Script file missing."));
+        var invalid = records.FirstOrDefault(r => r.Error != null);
+        return new(invalid == null, records, invalid == null ? null : $"{invalid.ScriptName} - {invalid.Error}");
     }
 
     public async Task<SchemaStatusResult> GetSchemaStatusAsync(CancellationToken ct = default)

@@ -1,3 +1,5 @@
+using ReelManager.DTOs;
+using ReelManager.Services.Inventory;
 using ReelManager.Contracts.Database;
 
 namespace ReelManager.Services.Database;
@@ -47,18 +49,31 @@ public sealed class LegacyMigrationService : BaseService
         _txManager = txManager;
     }
 
-    public async Task<ServiceResult<object>> RunAsync(LegacyMigrationRequest req, CancellationToken ct)
+    public async Task<ServiceResult<object>> RunAsync(LegacyMigrationRequest req, long? actor, CancellationToken ct)
     {
         if (req.Users.Count == 0 && req.Components.Count == 0)
         {
             return Failure<object>("EMPTY_MIGRATION_PAYLOAD", "Provide at least one legacy user or component record in the neutral JSON export payload.", 422);
         }
 
+        var emails = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var usernames = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var skus = new HashSet<string>(StringComparer.OrdinalIgnoreCase);
+        var invalidUsers = req.Users.Count(u =>
+            u is null || string.IsNullOrWhiteSpace(u.Email) || u.Email.Length > 191 ||
+            !global::System.Net.Mail.MailAddress.TryCreate(u.Email, out var mail) ||
+            mail.Address != u.Email.Trim() || !emails.Add(mail.Address) || !usernames.Add(mail.User) ||
+            string.IsNullOrWhiteSpace(u.PasswordHash) ||
+            !global::System.Text.RegularExpressions.Regex.IsMatch(u.PasswordHash, @"\A\$2[aby]\$(0[4-9]|1[0-4])\$[./A-Za-z0-9]{53}\z"));
+        var invalidComponents = req.Components.Count(c =>
+            c is null || string.IsNullOrWhiteSpace(c.InternalSku) || c.InternalSku.Length > 191 ||
+            !skus.Add(c.InternalSku.Trim()) || string.IsNullOrWhiteSpace(c.Name) ||
+            c.Name.Length > 191 || c.ManufacturerPartNumber?.Length > 191 || c.MountingType?.Length > 191 ||
+            c.MinimumStock < 0 || c.ReorderQuantity < 0 || c.QuantityTotal < 0 ||
+            c.QuantityReserved != 0 || c.QuantityAvailable != c.QuantityTotal);
+
         if (req.DryRun)
         {
-            var invalidUsers = req.Users.Count(u => string.IsNullOrWhiteSpace(u.Email));
-            var invalidComponents = req.Components.Count(c => string.IsNullOrWhiteSpace(c.InternalSku) || string.IsNullOrWhiteSpace(c.Name));
-
             return Success<object>(new
             {
                 Mode = "DryRun",
@@ -69,34 +84,39 @@ public sealed class LegacyMigrationService : BaseService
                     InvalidUsers = invalidUsers,
                     Components = req.Components.Count,
                     InvalidComponents = invalidComponents,
-                    ComponentsWithStock = req.Components.Count(c => c.QuantityTotal > 0)
+                    ComponentsWithStock = req.Components.Count(c => c is not null && c.QuantityTotal > 0)
                 },
                 Notes = new[]
                 {
-                    "Neutral JSON export payload validated without modifying source files.",
+                    "Source checks only. Target conflicts are checked at execution. Resolve reservations before importing flat balances.",
                     "Legacy bcrypt password hashes will be preserved and transparently upgraded on next login.",
                     "Flat legacy component quantities will be converted into Reels marked with IsLegacyInventory = 1 (unknown lot/batch fields are never fabricated)."
                 }
             });
         }
 
+        if (invalidUsers > 0 || invalidComponents > 0)
+            return Failure<object>("MIGRATION_INVALID", "Invalid migration payload.", 422);
+
         await using var scope = await _txManager.BeginAsync(ct: ct);
         var now = DateTime.UtcNow;
 
         var defaultWhId = await scope.Connection.ExecuteScalarAsync<long>(
-            new CommandDefinition("SELECT TOP 1 Id FROM dbo.Warehouses ORDER BY IsDefault DESC, Id ASC", transaction: scope.Transaction, cancellationToken: ct));
+            new CommandDefinition("SELECT TOP 1 Id FROM dbo.Warehouses WHERE IsActive = 1 ORDER BY IsDefault DESC, Id ASC", transaction: scope.Transaction, cancellationToken: ct));
 
         var fallbackCatId = await scope.Connection.ExecuteScalarAsync<long>(
-            new CommandDefinition("SELECT TOP 1 Id FROM dbo.Categories ORDER BY Id ASC", transaction: scope.Transaction, cancellationToken: ct));
+            new CommandDefinition("SELECT TOP 1 Id FROM dbo.Categories WHERE IsActive = 1 ORDER BY Id ASC", transaction: scope.Transaction, cancellationToken: ct));
+
+        if (req.Components.Count > 0 && (fallbackCatId == 0 || (defaultWhId == 0 && req.Components.Any(c => c.QuantityTotal > 0))))
+            return Failure<object>("MIGRATION_INVALID", "No default location or category.", 422);
 
         var importedUsers = 0;
         foreach (var u in req.Users)
         {
-            if (string.IsNullOrWhiteSpace(u.Email)) continue;
             var email = u.Email.Trim().ToLowerInvariant();
             var exists = await scope.Connection.ExecuteScalarAsync<long>(
-                new CommandDefinition("SELECT COUNT(1) FROM dbo.Users WHERE LOWER(Email) = @Email", new { Email = email }, scope.Transaction, cancellationToken: ct));
-            if (exists > 0) continue;
+                new CommandDefinition("SELECT COUNT(1) FROM dbo.Users WITH (UPDLOCK, HOLDLOCK) WHERE LOWER(Email) = @Email OR Username = @Username", new { Email = email, Username = email.Split('@')[0] + "_mig" }, scope.Transaction, cancellationToken: ct));
+            if (exists > 0) return Failure<object>("CONFLICT", "Migration target already exists.", 409);
 
             var parts = (u.Name ?? string.Empty).Trim().Split(' ', 2, StringSplitOptions.RemoveEmptyEntries);
             await scope.Connection.ExecuteAsync(
@@ -123,16 +143,15 @@ public sealed class LegacyMigrationService : BaseService
         var importedReels = 0;
         foreach (var c in req.Components)
         {
-            if (string.IsNullOrWhiteSpace(c.InternalSku) || string.IsNullOrWhiteSpace(c.Name)) continue;
             var sku = c.InternalSku.Trim();
             var exists = await scope.Connection.ExecuteScalarAsync<long>(
-                new CommandDefinition("SELECT COUNT(1) FROM dbo.Components WHERE Sku = @Sku", new { Sku = sku }, scope.Transaction, cancellationToken: ct));
-            if (exists > 0) continue;
+                new CommandDefinition("SELECT COUNT(1) FROM dbo.Components WITH (UPDLOCK, HOLDLOCK) WHERE Sku = @Sku OR InternalPartNumber = @Sku", new { Sku = sku }, scope.Transaction, cancellationToken: ct));
+            if (exists > 0) return Failure<object>("CONFLICT", "Migration target already exists.", 409);
 
             var compId = await scope.Connection.ExecuteScalarAsync<long>(
                 new CommandDefinition(
                     @"INSERT INTO dbo.Components (ComponentCode, InternalPartNumber, ManufacturerPartNumber, Sku, Name, Description, CategoryId, MountingType, LifecycleStatus, RohsStatus, ReachStatus, MinimumStock, TargetStock, ReorderLevel, UnitCost, Currency, DatasheetUrl, Notes, Status, CreatedAt, UpdatedAt)
-                      VALUES (@Code, @Ipn, @Mpn, @Sku, @Name, @Desc, @CatId, @Mount, N'Active', N'Compliant', N'Compliant', @Min, 0, @Reorder, 0, N'USD', @Ds, @Notes, N'Active', @Now, @Now); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
+                      VALUES (@Code, @Ipn, @Mpn, @Sku, @Name, @Desc, @CatId, @Mount, N'Active', N'Unknown', N'Unknown', @Min, 0, @Reorder, 0, N'USD', @Ds, @Notes, N'Active', @Now, @Now); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
                     new
                     {
                         Code = SecurityHelper.GenerateCode("RM", 4),
@@ -143,8 +162,8 @@ public sealed class LegacyMigrationService : BaseService
                         Desc = c.Description,
                         CatId = fallbackCatId,
                         Mount = string.IsNullOrWhiteSpace(c.MountingType) ? "SMD" : c.MountingType.Trim(),
-                        Min = Math.Max(0, c.MinimumStock),
-                        Reorder = Math.Max(0, c.ReorderQuantity),
+                        Min = c.MinimumStock,
+                        Reorder = c.ReorderQuantity,
                         Ds = c.DatasheetUrl,
                         Notes = c.Notes,
                         Now = now
@@ -155,17 +174,12 @@ public sealed class LegacyMigrationService : BaseService
 
             if (c.QuantityTotal > 0)
             {
-                var qtyAvail = Math.Clamp(c.QuantityAvailable, 0, c.QuantityTotal);
-                var qtyRes = Math.Clamp(c.QuantityReserved, 0, Math.Max(0, c.QuantityTotal - qtyAvail));
-                var reelCode = SecurityHelper.GenerateCode("RL-LEG", 4);
-
-                await scope.Connection.ExecuteAsync(
-                    new CommandDefinition(
-                        @"INSERT INTO dbo.Reels (ReelCode, ComponentId, StockForm, Barcode, QrCode, InitialQuantity, CurrentQuantity, AvailableQuantity, ReservedQuantity, DamagedQuantity, QuarantineQuantity, UnitCost, Currency, WarehouseId, ReceivedDate, Status, IsLegacyInventory, Notes, RowVersion, CreatedAt, UpdatedAt)
-                          VALUES (@Code, @CompId, N'Loose', @Code, @Code, @Tot, @Tot, @Avail, @Res, 0, 0, 0, N'USD', @WhId, @Now, N'Active', 1, N'Migrated from Legacy ReelManager export', 1, @Now, @Now)",
-                        new { Code = reelCode, CompId = compId, Tot = c.QuantityTotal, Avail = qtyAvail, Res = qtyRes, WhId = defaultWhId, Now = now },
-                        scope.Transaction,
-                        cancellationToken: ct));
+                var result = await InventoryService.ApplyStockInAsync(scope, new StockOperationRequest
+                {
+                    ComponentId = compId, WarehouseId = defaultWhId, Quantity = c.QuantityTotal,
+                    ReferenceType = "LegacyMigration", Notes = "Migrated from legacy inventory"
+                }, actor, legacy: true);
+                if (!result.Succeeded) return result;
                 importedReels++;
             }
         }

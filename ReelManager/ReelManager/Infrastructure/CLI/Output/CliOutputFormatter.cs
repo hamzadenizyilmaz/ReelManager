@@ -7,12 +7,14 @@ public static class CliOutputFormatter
     public static void WriteJson(object payload) =>
         Console.WriteLine(JsonSerializer.Serialize(payload, Indented));
 
-    public static void WriteError(string message, bool jsonMode)
+    /// <summary>Errors go to standard error. In JSON mode standard output still holds exactly one document.</summary>
+    public static void WriteError(string message, bool jsonMode, string code = "CLI_FAILED")
     {
+        var id = ErrorCatalog.Find(code)?.Id;
         if (jsonMode)
-            Console.WriteLine(JsonSerializer.Serialize(new { success = false, error = message }));
+            Console.WriteLine(JsonSerializer.Serialize(new { success = false, code, errorCode = id, error = message }));
         else
-            Console.Error.WriteLine($"Error: {message}");
+            Console.Error.WriteLine($"Error [{id}] {message}");
     }
 
     public static string? GetArgValue(string[] args, string flag)

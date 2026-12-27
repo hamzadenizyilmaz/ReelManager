@@ -1,0 +1,8 @@
+<Project>
+  <!-- SDK 10's GitHub SourceLink URL provider accepts only 40-character Git revisions. -->
+  <Target Name="CheckSourceLinkRevision" AfterTargets="InitializeSourceControlInformation">
+    <PropertyGroup Condition="'$(SourceRevisionId.Length)' == '64'">
+      <EnableSourceLink>false</EnableSourceLink>
+    </PropertyGroup>
+  </Target>
+</Project>

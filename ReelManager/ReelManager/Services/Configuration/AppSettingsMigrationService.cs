@@ -3,7 +3,7 @@ using ReelManager.Contracts.Configuration;
 namespace ReelManager.Services.Configuration;
 
 /// <summary>
-/// Removes any obsolete legacy runtime-config.json file so appsettings.json remains the sole configuration source.
+/// Renames an obsolete runtime-config.json so nothing is lost while appsettings.json remains the sole configuration source.
 /// </summary>
 public sealed class AppSettingsMigrationService
 {
@@ -29,11 +29,12 @@ public sealed class AppSettingsMigrationService
             if (!File.Exists(path)) continue;
             try
             {
-                File.Delete(path);
+                File.Move(path, path + ".obsolete", overwrite: true);
+                _logger.LogWarning("runtime-config.json is no longer read. It was renamed. Transfer any custom values to appsettings.json.");
             }
             catch (Exception ex)
             {
-                _logger.LogWarning(ex, "Could not remove legacy runtime-config.json at {Path}", path);
+                _logger.LogWarning(ex, "Could not rename legacy runtime-config.json at {Path}", path);
             }
         }
 

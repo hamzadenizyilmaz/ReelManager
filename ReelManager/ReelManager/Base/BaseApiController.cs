@@ -28,16 +28,7 @@ public abstract class BaseApiController : ControllerBase
             return StatusCode(result.StatusCode, ApiResponse<T>.Ok(result.Data!, result.Message, CorrelationId));
         }
 
-        return StatusCode(result.StatusCode, new ErrorResponse
-        {
-            Title = result.Message ?? "Request failed.",
-            Status = result.StatusCode,
-            Detail = result.Message,
-            Instance = Request.Path,
-            Code = result.Code ?? "REQUEST_FAILED",
-            CorrelationId = CorrelationId,
-            Errors = result.Errors.Count > 0 ? result.Errors : null
-        });
+        return FailureResponse(result.Code, result.StatusCode, result.Errors);
     }
 
     protected IActionResult FromResult(ServiceResult result)
@@ -47,15 +38,12 @@ public abstract class BaseApiController : ControllerBase
             return StatusCode(result.StatusCode, ApiResponse.Ok(result.Message, CorrelationId));
         }
 
-        return StatusCode(result.StatusCode, new ErrorResponse
-        {
-            Title = result.Message ?? "Request failed.",
-            Status = result.StatusCode,
-            Detail = result.Message,
-            Instance = Request.Path,
-            Code = result.Code ?? "REQUEST_FAILED",
-            CorrelationId = CorrelationId,
-            Errors = result.Errors.Count > 0 ? result.Errors : null
-        });
+        return FailureResponse(result.Code, result.StatusCode, result.Errors);
+    }
+
+    protected ObjectResult FailureResponse(string? code, int status, IReadOnlyList<string>? errors = null)
+    {
+        var error = ErrorCatalog.Create(HttpContext, code, status, errors);
+        return new ObjectResult(error) { StatusCode = error.Status, ContentTypes = { "application/problem+json" } };
     }
 }

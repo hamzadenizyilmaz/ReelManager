@@ -3,39 +3,29 @@ namespace ReelManager.Options;
 public sealed class InventoryOptions
 {
     public const string Section = "Inventory";
-    public bool AllowNegativeStock { get; set; }
+    /// <summary>FEFO or FIFO. Applies when a stock-out request names no strategy.</summary>
     public string DefaultAllocationStrategy { get; set; } = "FEFO";
-    public bool EnableReservations { get; set; } = true;
     public bool EnableLowStockNotifications { get; set; } = true;
     public bool EnableExpirationNotifications { get; set; } = true;
     public int ExpirationWarningDays { get; set; } = 30;
 }
 
-public sealed class ComponentOptions
+public sealed class FileUploadOptions
 {
-    public const string Section = "Components";
-    public string IdPrefix { get; set; } = "CMP";
-    public bool EnableDynamicAttributes { get; set; } = true;
+    public const string Section = "FileUpload";
+    public int MaximumFileSizeMb { get; set; } = 25;
+    public long MaximumFileSizeBytes => (long)Math.Clamp(MaximumFileSizeMb, 1, 500) * 1024L * 1024L;
 }
 
-public sealed class ReelOptions
+public sealed class ReportingOptions
 {
-    public const string Section = "Reels";
-    public string IdPrefix { get; set; } = "RL";
-    public bool EnableLotTracking { get; set; } = true;
-    public bool EnableMslTracking { get; set; } = true;
-    public bool EnableSplitTracking { get; set; } = true;
+    public const string Section = "Reporting";
+    public int MaximumExportRows { get; set; } = 100_000;
 }
 
-public sealed class ProductionOptions
+public sealed class WebhookOptions
 {
-    public const string Section = "Production";
-    public string OrderPrefix { get; set; } = "PRD";
-    public decimal DefaultScrapPercentage { get; set; } = 2.0m;
-}
-
-public sealed class ProcurementOptions
-{
-    public const string Section = "Procurement";
-    public string OrderPrefix { get; set; } = "PO";
+    public const string Section = "Webhooks";
+    /// <summary>Allows targets on private networks, for example an on-premises MES. File-only setting.</summary>
+    public bool AllowPrivateNetworks { get; set; }
 }

@@ -1,3 +1,6 @@
+using ReelManager.Services.Inventory;
+using ReelManager.Services.Reels;
+using ReelManager.Services.Webhooks;
 using System.ComponentModel.DataAnnotations;
 using ReelManager.Contracts.Database;
 
@@ -13,8 +16,9 @@ public sealed class SaveSupplierRequest
     public string? Phone { get; set; }
     public string? Address { get; set; }
     public string DefaultCurrency { get; set; } = "USD";
-    public int? LeadTimeDays { get; set; }
+    [Range(0, 3650)] public int? LeadTimeDays { get; set; }
     public string? Notes { get; set; }
+    public bool IsActive { get; set; } = true;
 }
 
 public sealed class CreatePurchaseOrderRequest
@@ -56,6 +60,8 @@ public sealed class ReceiveGoodsLine
     public string StockForm { get; set; } = "Reel";
     public string? LotNumber { get; set; }
     public string? DateCode { get; set; }
+    public string? MslLevel { get; set; }
+    public DateTime? ExpirationDate { get; set; }
 }
 
 public sealed class ProcurementService : BaseService
@@ -88,6 +94,30 @@ public sealed class ProcurementService : BaseService
         return Created(id, "Supplier created.");
     }
 
+    public async Task<ServiceResult> UpdateSupplierAsync(long id, SaveSupplierRequest req, CancellationToken ct)
+    {
+        if (string.IsNullOrWhiteSpace(req.Name) || req.DefaultCurrency.Length != 3) return Failure("VALIDATION_ERROR", "Check name and currency.", 422);
+        await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        var changed = await conn.ExecuteAsync(
+            @"UPDATE Suppliers SET Code = COALESCE(@Code, Code), Name = @Name, Website = @Website, ContactName = @ContactName, ContactEmail = @ContactEmail, Phone = @Phone,
+                  Address = @Address, DefaultCurrency = @Currency, LeadTimeDays = @LeadTimeDays, Notes = @Notes, IsActive = @IsActive, UpdatedAt = SYSUTCDATETIME() WHERE Id = @id",
+            new { id, Code = string.IsNullOrWhiteSpace(req.Code) ? null : req.Code.Trim().ToUpperInvariant(), Name = req.Name.Trim(), req.Website, req.ContactName, req.ContactEmail,
+                req.Phone, req.Address, Currency = req.DefaultCurrency.ToUpperInvariant(), req.LeadTimeDays, req.Notes, req.IsActive });
+        return changed == 1 ? Success("Supplier updated.") : Failure("NOT_FOUND", "Supplier not found.", 404);
+    }
+
+    /// <summary>Closes an order that still has open lines. Goods already received stay in stock.</summary>
+    public async Task<ServiceResult> CancelOrderAsync(long id, CancellationToken ct)
+    {
+        await using var scope = await _txManager.BeginAsync(ct: ct);
+        var status = await scope.Connection.ExecuteScalarAsync<string?>("SELECT Status FROM PurchaseOrders WITH (UPDLOCK) WHERE Id = @id", new { id }, scope.Transaction);
+        if (status is null) return Failure("NOT_FOUND", "Purchase order not found.", 404);
+        if (status is "Received" or "Cancelled") return Failure("INVALID_STATE", "Order already closed.", 409);
+        await scope.Connection.ExecuteAsync("UPDATE PurchaseOrders SET Status = N'Cancelled', UpdatedAt = SYSUTCDATETIME() WHERE Id = @id", new { id }, scope.Transaction);
+        await scope.CommitAsync(ct);
+        return Success("Purchase order cancelled.");
+    }
+
     public async Task<ServiceResult<IReadOnlyList<object>>> ListPurchaseOrdersAsync(CancellationToken ct)
     {
         await using var conn = await _dbFactory.OpenConnectionAsync(ct);
@@ -101,6 +131,16 @@ public sealed class ProcurementService : BaseService
         return Success<IReadOnlyList<object>>(rows);
     }
 
+    public async Task<ServiceResult<IReadOnlyList<object>>> ListItemsAsync(long id, CancellationToken ct)
+    {
+        await using var conn = await _dbFactory.OpenConnectionAsync(ct);
+        var lines = await conn.QueryAsync(new CommandDefinition(
+            @"SELECT i.Id, i.ComponentId, c.ManufacturerPartNumber, c.Name, i.OrderedQuantity, i.ReceivedQuantity, i.UnitPrice, i.LineTotal
+              FROM PurchaseOrderItems i JOIN Components c ON c.Id = i.ComponentId
+              WHERE i.PurchaseOrderId = @id ORDER BY i.Id", new { id }, cancellationToken: ct));
+        return Success<IReadOnlyList<object>>(lines.ToList());
+    }
+
     public async Task<ServiceResult<object>> CreatePurchaseOrderAsync(CreatePurchaseOrderRequest req, long? userId, CancellationToken ct)
     {
         if (req.Items.Count == 0) return Failure<object>("EMPTY_ITEMS", "Purchase order must have at least one line item.", 422);
@@ -108,8 +148,18 @@ public sealed class ProcurementService : BaseService
         await using var scope = await _txManager.BeginAsync(ct: ct);
         var now = DateTime.UtcNow;
         var orderNum = SecurityHelper.GenerateCode("PO", 4);
+        if (req.ShippingCost < 0 || req.TaxAmount < 0 || req.ExchangeRate <= 0 ||
+            req.Currency.Length != 3 || decimal.Round(req.ExchangeRate, 4) != req.ExchangeRate ||
+            decimal.Round(req.ShippingCost, 4) != req.ShippingCost || decimal.Round(req.TaxAmount, 4) != req.TaxAmount ||
+            req.Items.Any(i => i is null || i.OrderedQuantity <= 0 || i.UnitPrice < 0 || i.UnitPrice >= 100000000000000m || decimal.Round(i.UnitPrice, 4) != i.UnitPrice))
+            return Failure<object>("INVALID_PRICE", "Check purchase prices and quantities.", 422);
         var subtotal = req.Items.Sum(i => i.OrderedQuantity * i.UnitPrice);
         var total = subtotal + req.ShippingCost + req.TaxAmount;
+        if (total >= 100000000000000m) return Failure<object>("INVALID_PRICE", "Order total exceeds the supported range.", 422);
+        if (await scope.Connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM Suppliers WITH (HOLDLOCK) WHERE Id = @SupplierId AND IsActive = 1", new { req.SupplierId }, scope.Transaction) == 0)
+            return Failure<object>("NOT_FOUND", "No active supplier.", 404);
+        if (req.WarehouseId.HasValue && !await StockGuard.ValidLocationAsync(scope, req.WarehouseId.Value, null))
+            return Failure<object>("INVALID_LOCATION", "Choose an active warehouse.", 422);
 
         var poId = await scope.Connection.ExecuteScalarAsync<long>(
             @"INSERT INTO PurchaseOrders (OrderNumber, SupplierId, WarehouseId, Status, Currency, ExchangeRate, SubtotalAmount, ShippingCost, TaxAmount, TotalAmount, OrderDate, ExpectedDeliveryDate, Notes, CreatedBy, CreatedAt, UpdatedAt)
@@ -141,25 +191,35 @@ public sealed class ProcurementService : BaseService
         if (req.Items.Count == 0) return Failure<object>("EMPTY_ITEMS", "At least one receipt line is required.", 422);
 
         await using var scope = await _txManager.BeginAsync(ct: ct);
-        if (!string.IsNullOrWhiteSpace(req.IdempotencyKey))
+        if (req.IdempotencyKey?.Length > 191 || req.Items.Any(i => i is null || i.QuantityReceived <= 0))
+            return Failure<object>("INVALID_QTY", "Invalid receipt quantity or key length.", 422);
+        req.IdempotencyKey = string.IsNullOrWhiteSpace(req.IdempotencyKey) ? null : req.IdempotencyKey.Trim();
+        var hash = StockGuard.Fingerprint("receipt", req, userId);
+        if (req.IdempotencyKey is not null)
         {
-            var dup = await scope.Connection.QuerySingleOrDefaultAsync<long?>(
-                "SELECT Id FROM GoodsReceipts WHERE IdempotencyKey = @Key", new { Key = req.IdempotencyKey }, scope.Transaction);
-            if (dup.HasValue)
-                return Success<object>(new { ReceiptId = dup.Value, Deduplicated = true }, "Goods receipt already processed.");
+            var dup = await scope.Connection.QuerySingleOrDefaultAsync<(long Id, string? Hash)>(
+                "SELECT Id, RequestHash FROM GoodsReceipts WITH (UPDLOCK, HOLDLOCK) WHERE IdempotencyKey = @Key", new { Key = req.IdempotencyKey }, scope.Transaction);
+            if (dup.Id > 0 && dup.Hash != hash)
+                return Failure<object>("IDEMPOTENCY_CONFLICT", "This receipt key was already used.", 409);
+            if (dup.Id > 0)
+                return Success<object>(new { ReceiptId = dup.Id, Deduplicated = true }, "Goods receipt already processed.");
         }
 
         var po = await scope.Connection.QuerySingleOrDefaultAsync<dynamic>(
-            "SELECT Id, SupplierId, Currency, Status FROM PurchaseOrders WHERE Id = @Id", new { Id = req.PurchaseOrderId }, scope.Transaction);
+            "SELECT Id, SupplierId, Currency, Status, WarehouseId FROM PurchaseOrders WITH (UPDLOCK) WHERE Id = @Id", new { Id = req.PurchaseOrderId }, scope.Transaction);
         if (po is null) return Failure<object>("NOT_FOUND", "Purchase order not found.", 404);
         if ((string)po.Status == "Cancelled") return Failure<object>("PO_CANCELLED", "Cannot receive goods for a cancelled PO.", 409);
 
         var now = DateTime.UtcNow;
+        if (po.WarehouseId is not null && (long)po.WarehouseId != req.WarehouseId)
+            return Failure<object>("INVALID_LOCATION", "Receipt warehouse differs from the order.", 422);
+        if ((string)po.Status == "Received")
+            return Failure<object>("RECEIPT_COMPLETE", "Order has already been received.", 409);
         var receiptNum = SecurityHelper.GenerateCode("GRN", 4);
         var receiptId = await scope.Connection.ExecuteScalarAsync<long>(
-            @"INSERT INTO GoodsReceipts (ReceiptNumber, PurchaseOrderId, WarehouseId, IdempotencyKey, ReceivedBy, ReceivedAt, Notes)
-              VALUES (@Num, @PoId, @WhId, @Key, @UserId, @Now, @Notes); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
-            new { Num = receiptNum, PoId = req.PurchaseOrderId, WhId = req.WarehouseId, Key = req.IdempotencyKey, UserId = userId, Now = now, req.Notes },
+            @"INSERT INTO GoodsReceipts (ReceiptNumber, PurchaseOrderId, WarehouseId, IdempotencyKey, RequestHash, ReceivedBy, ReceivedAt, Notes)
+              VALUES (@Num, @PoId, @WhId, @Key, @hash, @UserId, @Now, @Notes); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
+            new { Num = receiptNum, PoId = req.PurchaseOrderId, WhId = req.WarehouseId, Key = req.IdempotencyKey, hash, UserId = userId, Now = now, req.Notes },
             scope.Transaction);
         var createdReels = new List<long>();
 
@@ -170,12 +230,17 @@ public sealed class ProcurementService : BaseService
                 new { Id = line.PurchaseOrderItemId, PoId = req.PurchaseOrderId }, scope.Transaction);
             if (poItem is null) return Failure<object>("INVALID_LINE", $"PO Item {line.PurchaseOrderItemId} not found.", 404);
 
+            if (line.QuantityReceived > (int)poItem.OrderedQuantity - (int)poItem.ReceivedQuantity)
+                return Failure<object>("RECEIPT_LIMIT", "Receipt exceeds the remaining quantity.", 409);
+            if (!ReelService.TryNormalizeMsl(line.MslLevel, out var msl)) return Failure<object>("MSL_LEVEL", "Unknown moisture sensitivity level.", 422);
+            if (!await StockGuard.ValidLocationAsync(scope, req.WarehouseId, line.StorageLocationId))
+                return Failure<object>("INVALID_LOCATION", "Invalid receipt location.", 422);
             var reelCode = SecurityHelper.GenerateCode("RL", 4);
             var reelId = await scope.Connection.ExecuteScalarAsync<long>(
                 @"INSERT INTO Reels (ReelCode, ComponentId, StockForm, Barcode, QrCode, SupplierId, PurchaseOrderId, LotNumber, DateCode,
                                      InitialQuantity, CurrentQuantity, AvailableQuantity, ReservedQuantity, DamagedQuantity, QuarantineQuantity,
-                                     UnitCost, Currency, WarehouseId, StorageLocationId, ReceivedDate, Status, RowVersion, CreatedAt, UpdatedAt)
-                  VALUES (@Code, @CompId, @Form, @Code, @Code, @SupId, @PoId, @Lot, @Dc, @Qty, @Qty, @Qty, 0, 0, 0, @Cost, @Cur, @WhId, @LocId, @Now, 'Active', 1, @Now, @Now); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
+                                     UnitCost, Currency, WarehouseId, StorageLocationId, ReceivedDate, MslLevel, ExpirationDate, Status, RowVersion, CreatedAt, UpdatedAt)
+                  VALUES (@Code, @CompId, @Form, @Code, @Code, @SupId, @PoId, @Lot, @Dc, @Qty, @Qty, @Qty, 0, 0, 0, @Cost, @Cur, @WhId, @LocId, @Now, @msl, @ExpirationDate, 'Active', 1, @Now, @Now); SELECT CAST(SCOPE_IDENTITY() AS BIGINT);",
                 new
                 {
                     Code = reelCode,
@@ -185,6 +250,7 @@ public sealed class ProcurementService : BaseService
                     PoId = req.PurchaseOrderId,
                     Lot = line.LotNumber,
                     Dc = line.DateCode,
+                    msl, line.ExpirationDate,
                     Qty = line.QuantityReceived,
                     Cost = Convert.ToDecimal(poItem.UnitPrice),
                     Cur = (string)po.Currency,
@@ -234,6 +300,7 @@ public sealed class ProcurementService : BaseService
             "UPDATE PurchaseOrders SET Status = @Status, UpdatedAt = @Now WHERE Id = @PoId",
             new { Status = newStatus, Now = now, PoId = req.PurchaseOrderId }, scope.Transaction);
 
+        await WebhookEvents.EnqueueAsync(scope.Connection, scope.Transaction, WebhookEvents.GoodsReceived, new { ReceiptNumber = receiptNum, req.PurchaseOrderId, ReelIds = createdReels, Status = newStatus });
         await scope.CommitAsync(ct);
         return Created<object>(new { ReceiptId = receiptId, ReceiptNumber = receiptNum, CreatedReelIds = createdReels, PurchaseOrderStatus = newStatus }, "Goods received into reels.");
     }

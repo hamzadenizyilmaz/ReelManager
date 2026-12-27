@@ -1,0 +1,800 @@
+{
+ "INVALID_CREDENTIALS": {
+  "id": "RM-AUTH-0001",
+  "en": "Check your username and password.",
+  "tr": "Kullanıcı adınızı ve parolanızı kontrol edin.",
+  "causeEn": "Unknown account or wrong password.",
+  "causeTr": "Hesap bilinmiyor veya parola yanlış."
+ },
+ "ACCOUNT_DISABLED": {
+  "id": "RM-AUTH-0002",
+  "en": "Account unavailable. Contact your administrator.",
+  "tr": "Hesap kullanılamıyor. Yöneticiyle görüşün.",
+  "causeEn": "An administrator disabled the account.",
+  "causeTr": "Hesap bir yönetici tarafından kapatıldı."
+ },
+ "ACCOUNT_LOCKED": {
+  "id": "RM-AUTH-0003",
+  "en": "Account temporarily locked. Try again later.",
+  "tr": "Hesap geçici olarak kilitlendi. Daha sonra deneyin.",
+  "causeEn": "Too many failed passwords or verification codes.",
+  "causeTr": "Çok sayıda hatalı parola veya doğrulama kodu girildi."
+ },
+ "PASSWORD_CHANGE_REQUIRED": {
+  "id": "RM-AUTH-0004",
+  "en": "Change your temporary password to continue.",
+  "tr": "Devam etmek için geçici parolanızı değiştirin.",
+  "causeEn": "The account still uses a temporary password.",
+  "causeTr": "Hesap hâlâ geçici parola kullanıyor."
+ },
+ "WEAK_PASSWORD": {
+  "id": "RM-AUTH-0005",
+  "en": "Choose a password that meets the password policy.",
+  "tr": "Parola politikasına uygun bir parola seçin.",
+  "causeEn": "The password violates Security:PasswordPolicy or repeats the old one.",
+  "causeTr": "Parola Security:PasswordPolicy kuralına uymuyor veya eskisiyle aynı."
+ },
+ "INVALID_PASSWORD": {
+  "id": "RM-AUTH-0006",
+  "en": "Check your current password.",
+  "tr": "Mevcut parolanızı kontrol edin.",
+  "causeEn": "Password re-entry failed for a sensitive operation.",
+  "causeTr": "Hassas işlem için girilen mevcut parola yanlış."
+ },
+ "INVALID_RESET_TOKEN": {
+  "id": "RM-AUTH-0007",
+  "en": "Request a new password reset code.",
+  "tr": "Yeni bir parola sıfırlama kodu isteyin.",
+  "causeEn": "The code expired after 15 minutes, was used or was replaced.",
+  "causeTr": "Kodun 15 dakikalık süresi doldu, kod kullanıldı veya yenilendi."
+ },
+ "MAIL_UNAVAILABLE": {
+  "id": "RM-AUTH-0008",
+  "en": "Mail service unavailable. Contact your administrator.",
+  "tr": "E-posta hizmeti kullanılamıyor. Yöneticiyle görüşün.",
+  "causeEn": "SMTP is disabled or incomplete.",
+  "causeTr": "SMTP kapalı veya eksik yapılandırılmış."
+ },
+ "UNAUTHORIZED": {
+  "id": "RM-AUTH-0009",
+  "en": "Sign in to continue.",
+  "tr": "Devam etmek için giriş yapın.",
+  "causeEn": "Missing, expired or revoked session.",
+  "causeTr": "Oturum yok, süresi dolmuş veya iptal edilmiş."
+ },
+ "FORBIDDEN": {
+  "id": "RM-PERM-0001",
+  "en": "Ask your administrator for permission.",
+  "tr": "Yöneticinizden işlem yetkisi isteyin.",
+  "causeEn": "The role lacks the permission, or a protected record was targeted.",
+  "causeTr": "Rolde izin yok veya korunan bir kayıt hedeflendi."
+ },
+ "INVALID_SCOPE": {
+  "id": "RM-KEY-0001",
+  "en": "Select only permissions assigned to you.",
+  "tr": "Yalnız size atanmış yetkileri seçin.",
+  "causeEn": "An API key requested a permission its owner does not hold.",
+  "causeTr": "API anahtarı, sahibinde olmayan bir izin istedi."
+ },
+ "INVALID_MFA_CODE": {
+  "id": "RM-MFA-0001",
+  "en": "Check the verification or recovery code.",
+  "tr": "Doğrulama veya kurtarma kodunu kontrol edin.",
+  "causeEn": "Wrong, expired or already used verification code.",
+  "causeTr": "Doğrulama kodu yanlış, süresi dolmuş veya kullanılmış."
+ },
+ "MFA_ALREADY_ENABLED": {
+  "id": "RM-MFA-0002",
+  "en": "Two-factor authentication is already enabled.",
+  "tr": "İki adımlı doğrulama zaten etkin.",
+  "causeEn": "Setup was started on an enrolled account.",
+  "causeTr": "Kurulum, doğrulaması zaten açık bir hesapta başlatıldı."
+ },
+ "MFA_NOT_INITIALIZED": {
+  "id": "RM-MFA-0003",
+  "en": "Start two-factor setup first.",
+  "tr": "Önce iki adımlı doğrulamayı kurun.",
+  "causeEn": "No enrolment exists for this account.",
+  "causeTr": "Bu hesap için başlatılmış kurulum yok."
+ },
+ "TOKEN_REUSE_DETECTED": {
+  "id": "RM-SESSION-0001",
+  "en": "Session revoked after token reuse. Sign in again.",
+  "tr": "Belirteç tekrar kullanıldı ve oturum kapatıldı. Yeniden giriş yapın.",
+  "causeEn": "A rotated refresh token was presented again.",
+  "causeTr": "Yenilenmiş bir belirteç yeniden sunuldu."
+ },
+ "INVALID_REFRESH_TOKEN": {
+  "id": "RM-SESSION-0002",
+  "en": "Session expired or invalid. Sign in again.",
+  "tr": "Oturum geçersiz veya süresi dolmuş. Yeniden giriş yapın.",
+  "causeEn": "Unknown, expired or revoked refresh token.",
+  "causeTr": "Yenileme belirteci bilinmiyor, süresi dolmuş veya iptal edilmiş."
+ },
+ "API_ENDPOINT_NOT_FOUND": {
+  "id": "RM-API-0001",
+  "en": "Check the API address.",
+  "tr": "API adresini kontrol edin.",
+  "causeEn": "The client called a route this version does not provide.",
+  "causeTr": "İstemci bu sürümde olmayan bir adresi çağırdı."
+ },
+ "NOT_FOUND": {
+  "id": "RM-API-0002",
+  "en": "Record not found. Refresh the list.",
+  "tr": "Kayıt bulunamadı. Listeyi yenileyin.",
+  "causeEn": "The record was removed or the identifier is wrong.",
+  "causeTr": "Kayıt kaldırıldı veya kimliği yanlış."
+ },
+ "BAD_REQUEST": {
+  "id": "RM-API-0003",
+  "en": "Check the request format.",
+  "tr": "İstek biçimini kontrol edin.",
+  "causeEn": "Malformed JSON, a wrong field type or a missing required field.",
+  "causeTr": "JSON bozuk, alan türü yanlış veya zorunlu alan eksik."
+ },
+ "METHOD_NOT_ALLOWED": {
+  "id": "RM-API-0004",
+  "en": "Use a supported HTTP method.",
+  "tr": "Desteklenen bir HTTP yöntemi kullanın.",
+  "causeEn": "The route does not accept this HTTP method.",
+  "causeTr": "Adres bu HTTP yöntemini kabul etmiyor."
+ },
+ "TOO_LARGE": {
+  "id": "RM-API-0005",
+  "en": "Reduce the upload size.",
+  "tr": "Yükleme boyutunu küçültün.",
+  "causeEn": "The request exceeds the configured upload limit.",
+  "causeTr": "İstek, yapılandırılmış yükleme sınırını aşıyor."
+ },
+ "MEDIA_TYPE": {
+  "id": "RM-API-0006",
+  "en": "Check the content type.",
+  "tr": "İçerik türünü kontrol edin.",
+  "causeEn": "Unsupported Content-Type header.",
+  "causeTr": "Content-Type başlığı desteklenmiyor."
+ },
+ "RATE_LIMIT": {
+  "id": "RM-API-0007",
+  "en": "Too many requests. Wait before retrying.",
+  "tr": "Çok fazla istek gönderildi. Yeniden denemeden önce bekleyin.",
+  "causeEn": "The client address exceeded RateLimiting in one window.",
+  "causeTr": "İstemci adresi tek pencerede RateLimiting sınırını aştı."
+ },
+ "VALIDATION_ERROR": {
+  "id": "RM-VAL-0001",
+  "en": "Check the submitted values.",
+  "tr": "Gönderilen değerleri kontrol edin.",
+  "causeEn": "A value is out of range, too long or inconsistent.",
+  "causeTr": "Bir değer sınır dışında, çok uzun veya tutarsız."
+ },
+ "INVALID_QTY": {
+  "id": "RM-VAL-0002",
+  "en": "Check quantity, units and request key length.",
+  "tr": "Miktarı, birimi ve işlem anahtarının uzunluğunu kontrol edin.",
+  "causeEn": "Quantity is not positive, overflows, or the request key exceeds 191 characters.",
+  "causeTr": "Miktar pozitif değil, taşıyor veya işlem anahtarı 191 karakteri aşıyor."
+ },
+ "EMPTY_QUERY": {
+  "id": "RM-VAL-0003",
+  "en": "Enter a search term.",
+  "tr": "Bir arama terimi girin.",
+  "causeEn": "The search text is empty.",
+  "causeTr": "Arama metni boş."
+ },
+ "EMPTY_ITEMS": {
+  "id": "RM-VAL-0004",
+  "en": "Add at least one line.",
+  "tr": "En az bir kalem ekleyin.",
+  "causeEn": "The document has no lines.",
+  "causeTr": "Belgede hiç kalem yok."
+ },
+ "CONCURRENCY_CONFLICT": {
+  "id": "RM-DB-0001",
+  "en": "Data changed. Refresh before retrying.",
+  "tr": "Veri değişti. Yeniden denemeden önce sayfayı yenileyin.",
+  "causeEn": "Another operation changed the record first. Nothing was saved.",
+  "causeTr": "Kaydı önce başka bir işlem değiştirdi. Hiçbir şey kaydedilmedi."
+ },
+ "CONFLICT": {
+  "id": "RM-DB-0002",
+  "en": "A related or duplicate record prevents this change.",
+  "tr": "İlişkili veya yinelenen bir kayıt değişikliği engelliyor.",
+  "causeEn": "A unique value already exists or linked records block the change.",
+  "causeTr": "Benzersiz bir değer zaten var veya bağlı kayıtlar değişikliği engelliyor."
+ },
+ "DATABASE_NOT_CONFIGURED": {
+  "id": "RM-DB-0003",
+  "en": "Complete database setup.",
+  "tr": "Veritabanı kurulumunu tamamlayın.",
+  "causeEn": "ConnectionStrings.ReelManager is empty.",
+  "causeTr": "ConnectionStrings.ReelManager boş."
+ },
+ "DATABASE_CONNECTION_FAILED": {
+  "id": "RM-DB-0004",
+  "en": "Check SQL Server settings and connectivity.",
+  "tr": "SQL Server ayarlarını ve bağlantıyı kontrol edin.",
+  "causeEn": "Setup could not open or create the database.",
+  "causeTr": "Kurulum veritabanını açamadı veya oluşturamadı."
+ },
+ "INVALID_DATABASE": {
+  "id": "RM-DB-0005",
+  "en": "Select a database in connection settings.",
+  "tr": "Bağlantı ayarlarında bir veritabanı seçin.",
+  "causeEn": "The connection string has no database name.",
+  "causeTr": "Bağlantı dizesinde veritabanı adı yok."
+ },
+ "INVALID_DATABASE_NAME": {
+  "id": "RM-DB-0006",
+  "en": "Use 1–128 letters, digits, underscores or hyphens.",
+  "tr": "Veritabanı adında 1–128 harf, rakam, alt çizgi veya tire kullanın.",
+  "causeEn": "The name contains characters that are not allowed.",
+  "causeTr": "Ad, izin verilmeyen karakterler içeriyor."
+ },
+ "NON_EMPTY_DATABASE": {
+  "id": "RM-DB-0007",
+  "en": "Select an empty or existing ReelManager database.",
+  "tr": "Boş veya mevcut bir ReelManager veritabanı seçin.",
+  "causeEn": "The target contains tables that do not belong to ReelManager.",
+  "causeTr": "Hedefte ReelManager dışı tablolar var."
+ },
+ "SCHEMA_INSTALL_FAILED": {
+  "id": "RM-MIG-0001",
+  "en": "Schema installation failed. Review migration logs.",
+  "tr": "Şema kurulamadı. Geçiş günlüklerini inceleyin.",
+  "causeEn": "A T-SQL script failed and its transaction was rolled back.",
+  "causeTr": "Bir T-SQL betiği başarısız oldu ve işlemi geri alındı."
+ },
+ "MIGRATION_INVALID": {
+  "id": "RM-MIG-0002",
+  "en": "Check users, unique SKUs and unreserved balances before importing.",
+  "tr": "Aktarımdan önce kullanıcıları, benzersiz SKU ve serbest stok miktarlarını denetleyin.",
+  "causeEn": "The legacy payload contains invalid or reserved records.",
+  "causeTr": "Eski veri geçersiz veya rezerve kayıt içeriyor."
+ },
+ "EMPTY_MIGRATION_PAYLOAD": {
+  "id": "RM-MIG-0003",
+  "en": "Supply legacy users or components.",
+  "tr": "Eski kullanıcı veya komponent kayıtlarını sağlayın.",
+  "causeEn": "No users or components were supplied.",
+  "causeTr": "Kullanıcı veya komponent gönderilmedi."
+ },
+ "INSTALLER_LOCKED": {
+  "id": "RM-INSTALL-0001",
+  "en": "Setup is complete and locked.",
+  "tr": "Kurulum tamamlandı ve kilitlendi.",
+  "causeEn": "Setup was called on an installed server.",
+  "causeTr": "Kurulu bir sunucuda kurulum çağrıldı."
+ },
+ "INSTALL_IN_PROGRESS": {
+  "id": "RM-INSTALL-0002",
+  "en": "Wait for the running installation.",
+  "tr": "Devam eden kurulumun bitmesini bekleyin.",
+  "causeEn": "A second installation started within the lock.",
+  "causeTr": "Kilit sürerken ikinci bir kurulum başlatıldı."
+ },
+ "INVALID_SETUP_TOKEN": {
+  "id": "RM-INSTALL-0003",
+  "en": "Check the local setup token.",
+  "tr": "Yerel kurulum anahtarını kontrol edin.",
+  "causeEn": "The token is wrong or older than 24 hours.",
+  "causeTr": "Anahtar yanlış veya 24 saatten eski."
+ },
+ "LICENSE_REQUIRED": {
+  "id": "RM-INSTALL-0004",
+  "en": "Review and accept the license before installation.",
+  "tr": "Kurulumdan önce lisansı inceleyip kabul edin.",
+  "causeEn": "The AGPL-3.0 terms were not accepted.",
+  "causeTr": "AGPL-3.0 koşulları kabul edilmedi."
+ },
+ "INVALID_ALTERNATIVE": {
+  "id": "RM-COMP-0001",
+  "en": "Choose a different component.",
+  "tr": "Farklı bir komponent seçin.",
+  "causeEn": "A component was linked to itself.",
+  "causeTr": "Komponent kendisine bağlanmak istendi."
+ },
+ "UNSAFE_URL": {
+  "id": "RM-COMP-0002",
+  "en": "Use an approved datasheet address.",
+  "tr": "İzin verilen bir veri sayfası adresi kullanın.",
+  "causeEn": "The address is not a plain http or https URL.",
+  "causeTr": "Adres düz bir http veya https URL değil."
+ },
+ "UNSAFE_WEBHOOK_URL": {
+  "id": "RM-WEBHOOK-0001",
+  "en": "Choose an allowed webhook destination.",
+  "tr": "İzin verilen bir webhook hedefi seçin.",
+  "causeEn": "The target resolves to a private, loopback or reserved address.",
+  "causeTr": "Hedef özel, yerel veya ayrılmış bir adrese çözümleniyor."
+ },
+ "EMPTY_CODE": {
+  "id": "RM-BAR-0001",
+  "en": "Enter a barcode or QR value.",
+  "tr": "Barkod veya QR değeri girin.",
+  "causeEn": "The scanner sent an empty value.",
+  "causeTr": "Okuyucu boş değer gönderdi."
+ },
+ "INVALID_QR_CONTENT": {
+  "id": "RM-QR-0001",
+  "en": "Enter 1–512 characters.",
+  "tr": "1–512 karakter girin.",
+  "causeEn": "The QR text is empty or longer than 512 characters.",
+  "causeTr": "QR metni boş veya 512 karakterden uzun."
+ },
+ "INVALID_SPLIT_QUANTITY": {
+  "id": "RM-REEL-0001",
+  "en": "Leave available stock on the parent reel.",
+  "tr": "Ana makarada kullanılabilir stok bırakın.",
+  "causeEn": "The split would empty the parent or exceed its available stock.",
+  "causeTr": "Bölme ana makarayı boşaltıyor veya kullanılabilir stoğu aşıyor."
+ },
+ "INVALID_STATUS": {
+  "id": "RM-REEL-0002",
+  "en": "Select a supported reel status.",
+  "tr": "Geçerli bir makara durumu seçin.",
+  "causeEn": "The requested reel status does not exist.",
+  "causeTr": "İstenen makara durumu tanımlı değil."
+ },
+ "REEL_RESERVED": {
+  "id": "RM-REEL-0003",
+  "en": "Release reservations before changing this reel.",
+  "tr": "Makarayı değiştirmeden önce rezervasyonları kaldırın.",
+  "causeEn": "Reserved stock would leave its warehouse or status.",
+  "causeTr": "Rezerve stok deposundan veya durumundan çıkacaktı."
+ },
+ "REEL_MISMATCH": {
+  "id": "RM-REEL-0004",
+  "en": "Check the reel, component, status and warehouse.",
+  "tr": "Makara, komponent, durum ve depoyu kontrol edin.",
+  "causeEn": "The reel belongs to another component, warehouse or location.",
+  "causeTr": "Makara başka bir komponente, depoya veya konuma ait."
+ },
+ "INVALID_LOCATION": {
+  "id": "RM-LOC-0001",
+  "en": "Choose an active location in the selected warehouse.",
+  "tr": "Seçili depoda etkin bir konum seçin.",
+  "causeEn": "The location is inactive or belongs to another warehouse.",
+  "causeTr": "Konum etkin değil veya başka bir depoya ait."
+ },
+ "INSUFFICIENT_STOCK": {
+  "id": "RM-STOCK-0001",
+  "en": "Reduce demand or replenish available stock.",
+  "tr": "Talebi azaltın veya kullanılabilir stoğu artırın.",
+  "causeEn": "Requested quantity exceeds usable stock. Nothing was deducted.",
+  "causeTr": "İstenen miktar kullanılabilir stoğu aşıyor. Stok düşülmedi."
+ },
+ "NEGATIVE_STOCK": {
+  "id": "RM-STOCK-0002",
+  "en": "This adjustment would create negative stock.",
+  "tr": "Düzeltme negatif stok oluşturacak.",
+  "causeEn": "The correction exceeds the free quantity of the reel.",
+  "causeTr": "Düzeltme makaranın serbest miktarını aşıyor."
+ },
+ "INVALID_DELTA": {
+  "id": "RM-STOCK-0003",
+  "en": "Use a nonzero change within stock limits.",
+  "tr": "Stok sınırları içinde sıfırdan farklı bir değişim girin.",
+  "causeEn": "The change is zero or exceeds the supported range.",
+  "causeTr": "Değişim sıfır veya desteklenen aralığın dışında."
+ },
+ "IDEMPOTENCY_CONFLICT": {
+  "id": "RM-STOCK-0004",
+  "en": "Check the original operation before using another key.",
+  "tr": "Başka anahtar kullanmadan önce ilk işlemi kontrol edin.",
+  "causeEn": "The key was already used for a different operation.",
+  "causeTr": "Anahtar daha önce farklı bir işlem için kullanıldı."
+ },
+ "RESERVATION_LIMIT": {
+  "id": "RM-RES-0001",
+  "en": "Check remaining production demand and warehouse.",
+  "tr": "Kalan üretim ihtiyacını ve depoyu kontrol edin.",
+  "causeEn": "The order is closed, in another warehouse or already fully reserved.",
+  "causeTr": "Emir kapalı, başka depoda veya ihtiyacı zaten rezerve."
+ },
+ "BOM_REVISION_REQUIRED": {
+  "id": "RM-BOM-0001",
+  "en": "Choose a revision belonging to this project and BOM.",
+  "tr": "Bu projeye ve ürün ağacına ait revizyonu seçin.",
+  "causeEn": "The BOM has no active revision or it belongs to another project.",
+  "causeTr": "BOM etkin revizyona sahip değil veya başka projeye ait."
+ },
+ "BOM_UNMATCHED": {
+  "id": "RM-BOM-0002",
+  "en": "Match all required parts before production.",
+  "tr": "Üretimden önce gerekli tüm parçaları eşleştirin.",
+  "causeEn": "A required line has no active component.",
+  "causeTr": "Zorunlu bir kalemin etkin komponenti yok."
+ },
+ "PRODUCTION_OUTPUT": {
+  "id": "RM-PROD-0001",
+  "en": "Passed plus failed must equal the plan.",
+  "tr": "Sağlam ve hatalı toplamı planlanan miktara eşit olmalı.",
+  "causeEn": "Passed plus failed units differ from the planned quantity.",
+  "causeTr": "Sağlam ve hatalı toplamı planlanan miktardan farklı."
+ },
+ "INVALID_STATE": {
+  "id": "RM-SYS-0002",
+  "en": "Current status prevents this operation. Refresh the record.",
+  "tr": "Mevcut durum işleme izin vermiyor. Kaydı yenileyin.",
+  "causeEn": "The record already moved to a status that excludes this action.",
+  "causeTr": "Kayıt, bu işlemi dışlayan bir duruma geçmiş."
+ },
+ "CURRENCY_MISMATCH": {
+  "id": "RM-BOM-0003",
+  "en": "Use one currency for the BOM and consumed stock.",
+  "tr": "Ürün ağacı ve tüketilen stok için aynı para birimini kullanın.",
+  "causeEn": "Lines or reels use different currencies and no rate is defined.",
+  "causeTr": "Kalem veya makaraların para birimi farklı ve kur tanımlı değil."
+ },
+ "INVALID_PRICE": {
+  "id": "RM-PO-0001",
+  "en": "Check quantities, prices, costs and exchange rate.",
+  "tr": "Miktarları, fiyatları, giderleri ve kuru kontrol edin.",
+  "causeEn": "A price, cost or rate is negative or exceeds 14 integer digits.",
+  "causeTr": "Fiyat, gider veya kur negatif ya da 14 tam basamağı aşıyor."
+ },
+ "PO_CANCELLED": {
+  "id": "RM-PO-0002",
+  "en": "Cancelled orders cannot receive goods.",
+  "tr": "İptal edilen siparişe mal kabul edilemez.",
+  "causeEn": "Goods were booked against a cancelled order.",
+  "causeTr": "İptal edilmiş siparişe mal kabul girildi."
+ },
+ "INVALID_LINE": {
+  "id": "RM-GR-0001",
+  "en": "Select a line belonging to this order.",
+  "tr": "Bu siparişe ait bir kalem seçin.",
+  "causeEn": "The receipt line belongs to a different order.",
+  "causeTr": "Mal kabul kalemi başka bir siparişe ait."
+ },
+ "RECEIPT_LIMIT": {
+  "id": "RM-GR-0002",
+  "en": "Reduce the receipt to the outstanding quantity.",
+  "tr": "Mal kabul miktarını kalan sipariş miktarına düşürün.",
+  "causeEn": "The receipt exceeds the open quantity. Nothing was received.",
+  "causeTr": "Mal kabul açık miktarı aşıyor. Hiçbir kalem işlenmedi."
+ },
+ "RECEIPT_COMPLETE": {
+  "id": "RM-GR-0003",
+  "en": "The order has already been received in full.",
+  "tr": "Siparişin tamamı zaten teslim alınmış.",
+  "causeEn": "Every line of the order is already received.",
+  "causeTr": "Siparişin tüm kalemleri zaten teslim alınmış."
+ },
+ "CHECKSUM_MISMATCH": {
+  "id": "RM-BKP-0001",
+  "en": "Backup checksum mismatch. Use another verified backup.",
+  "tr": "Yedek sağlama toplamı uyuşmuyor. Doğrulanmış başka bir yedek seçin.",
+  "causeEn": "The backup file changed after it was created.",
+  "causeTr": "Yedek dosyası oluşturulduktan sonra değişmiş."
+ },
+ "MAINTENANCE_BUSY": {
+  "id": "RM-RST-0001",
+  "en": "Maintenance requires exclusive access. Contact the operator.",
+  "tr": "Bakım için tek erişim gerekli. Sistem sorumlusuna başvurun.",
+  "causeEn": "A restore is running, or other requests are still active.",
+  "causeTr": "Geri yükleme sürüyor veya başka istekler hâlâ etkin."
+ },
+ "PROVIDER_SETTINGS": {
+  "id": "RM-INT-0001",
+  "en": "Check priority, request rate and cache duration.",
+  "tr": "Önceliği, istek sınırını ve önbellek süresini kontrol edin.",
+  "causeEn": "Priority, rate or cache duration is out of range.",
+  "causeTr": "Öncelik, istek sınırı veya önbellek süresi aralık dışında."
+ },
+ "RESTORE_TARGET": {
+  "id": "RM-RST-0002",
+  "en": "Check the database identity and backup directory.",
+  "tr": "Veritabanı kimliğini ve yedek dizinini kontrol edin.",
+  "causeEn": "The backup belongs to another database or lies outside the backup folder.",
+  "causeTr": "Yedek başka veritabanına ait veya yedek klasörünün dışında."
+ },
+ "RESTORE_CONFIRMATION": {
+  "id": "RM-RST-0003",
+  "en": "Confirm the selected backup before restoring.",
+  "tr": "Geri yüklemeden önce seçilen yedeği onaylayın.",
+  "causeEn": "The RESTORE-<id> confirmation is missing.",
+  "causeTr": "RESTORE-<id> onayı eksik."
+ },
+ "UPDATE_UNAVAILABLE": {
+  "id": "RM-UPD-0001",
+  "en": "Release information unavailable. Try later.",
+  "tr": "Sürüm bilgisi alınamadı. Daha sonra deneyin.",
+  "causeEn": "GitHub Releases could not be reached or parsed.",
+  "causeTr": "GitHub Releases erişilemedi veya yanıtı okunamadı."
+ },
+ "IMPORT_FORMAT": {
+  "id": "RM-IMP-0001",
+  "en": "Use the correct CSV or XLSX template.",
+  "tr": "İşleme uygun CSV veya XLSX şablonunu kullanın.",
+  "causeEn": "Wrong header, extension, encoding, sheet count or size.",
+  "causeTr": "Başlık, uzantı, kodlama, sayfa sayısı veya boyut hatalı."
+ },
+ "IMPORT_ROW": {
+  "id": "RM-IMP-0002",
+  "en": "Check the indicated import row.",
+  "tr": "Belirtilen içe aktarma satırını kontrol edin.",
+  "causeEn": "One row is invalid. The whole file was rolled back.",
+  "causeTr": "Bir satır geçersiz. Dosyanın tamamı geri alındı."
+ },
+ "INTERNAL_ERROR": {
+  "id": "RM-SYS-0001",
+  "en": "Unexpected error. Share the correlation ID with support.",
+  "tr": "Beklenmeyen hata. Destek ekibine takip numarasını iletin.",
+  "causeEn": "An unexpected exception. Its details are in the server log.",
+  "causeTr": "Beklenmeyen bir istisna. Ayrıntısı sunucu günlüğünde."
+ },
+ "DATABASE_UNAVAILABLE": {
+  "id": "RM-DB-0008",
+  "en": "The database is unreachable. Try again shortly.",
+  "tr": "Veritabanına ulaşılamıyor. Kısa süre sonra yeniden deneyin.",
+  "causeEn": "SQL Server is stopped, unreachable or timed out.",
+  "causeTr": "SQL Server durmuş, erişilemiyor veya zaman aşımına uğradı."
+ },
+ "MIGRATION_FAILED": {
+  "id": "RM-MIG-0004",
+  "en": "The database update failed. Review the server log.",
+  "tr": "Veritabanı güncellenemedi. Sunucu günlüğünü inceleyin.",
+  "causeEn": "A pending script failed or an applied script was altered.",
+  "causeTr": "Bekleyen bir betik başarısız oldu veya uygulanmış bir betik değiştirildi."
+ },
+ "SCHEMA_OUTDATED": {
+  "id": "RM-MIG-0005",
+  "en": "The database must be updated first. An administrator applies the update under System health.",
+  "tr": "Önce veritabanı güncellenmeli. Yönetici güncellemeyi Sistem sağlığı sayfasından uygular.",
+  "causeEn": "The program was updated, but its database scripts were not applied yet.",
+  "causeTr": "Program güncellendi, ancak veritabanı betikleri henüz uygulanmadı."
+ },
+ "API_KEY_EXPIRY": {
+  "id": "RM-KEY-0002",
+  "en": "Choose a future expiry date.",
+  "tr": "Gelecekte bir bitiş tarihi seçin.",
+  "causeEn": "The requested expiry is in the past.",
+  "causeTr": "İstenen bitiş tarihi geçmişte."
+ },
+ "SELF_PROTECTION": {
+  "id": "RM-USER-0001",
+  "en": "You cannot apply this action to your own account.",
+  "tr": "Bu işlemi kendi hesabınıza uygulayamazsınız.",
+  "causeEn": "An administrator targeted the account in use.",
+  "causeTr": "Yönetici, kullanmakta olduğu hesabı hedefledi."
+ },
+ "PROTECTED_USER": {
+  "id": "RM-USER-0002",
+  "en": "Only a super administrator can change this account.",
+  "tr": "Bu hesabı yalnız süper yönetici değiştirebilir.",
+  "causeEn": "The target holds permissions the actor lacks.",
+  "causeTr": "Hedef hesap, işlemi yapanda olmayan izinlere sahip."
+ },
+ "ROLE_IN_USE": {
+  "id": "RM-ROLE-0001",
+  "en": "Move the users of this role first.",
+  "tr": "Önce bu roldeki kullanıcıları taşıyın.",
+  "causeEn": "Users are still assigned to the role.",
+  "causeTr": "Role hâlâ kullanıcılar atanmış."
+ },
+ "SETTING_INVALID": {
+  "id": "RM-CONFIG-0001",
+  "en": "Check the value. The previous settings were kept.",
+  "tr": "Değeri kontrol edin. Önceki ayarlar korundu.",
+  "causeEn": "The key is not editable or the value is out of range.",
+  "causeTr": "Anahtar düzenlenemez veya değer aralık dışında."
+ },
+ "CONFIG_WRITE_FAILED": {
+  "id": "RM-CONFIG-0002",
+  "en": "Settings could not be written. The previous settings were kept.",
+  "tr": "Ayarlar yazılamadı. Önceki ayarlar korundu.",
+  "causeEn": "appsettings.json is read-only, locked or corrupt.",
+  "causeTr": "appsettings.json salt okunur, kilitli veya bozuk."
+ },
+ "DUPLICATE_PART": {
+  "id": "RM-COMP-0003",
+  "en": "This manufacturer part number is already registered.",
+  "tr": "Bu üretici parça numarası zaten kayıtlı.",
+  "causeEn": "The same MPN exists for the same manufacturer.",
+  "causeTr": "Aynı üreticide aynı MPN mevcut."
+ },
+ "MSL_LEVEL": {
+  "id": "RM-MSL-0001",
+  "en": "Use MSL 1, 2, 2a, 3, 4, 5, 5a or 6.",
+  "tr": "MSL 1, 2, 2a, 3, 4, 5, 5a veya 6 kullanın.",
+  "causeEn": "The level is not defined in J-STD-020.",
+  "causeTr": "Seviye J-STD-020 içinde tanımlı değil."
+ },
+ "EXPOSURE_STATE": {
+  "id": "RM-MSL-0002",
+  "en": "Check whether the bag is already open or sealed.",
+  "tr": "Paketin zaten açık veya kapalı olup olmadığını kontrol edin.",
+  "causeEn": "An open reel was opened again, or a sealed one was sealed.",
+  "causeTr": "Açık makara yeniden açılmak veya kapalı olan kapatılmak istendi."
+ },
+ "MATERIAL_BLOCKED": {
+  "id": "RM-LOT-0001",
+  "en": "The reserved material expired or exceeded its floor life.",
+  "tr": "Rezerve malzemenin son kullanma tarihi veya zemin ömrü dolmuş.",
+  "causeEn": "Reserved reels must be baked, replaced or released first.",
+  "causeTr": "Rezerve makaralar önce fırınlanmalı, değiştirilmeli veya serbest bırakılmalı."
+ },
+ "WAREHOUSE_IN_USE": {
+  "id": "RM-WH-0001",
+  "en": "Move or remove the stock in this warehouse first.",
+  "tr": "Önce bu depodaki stoğu taşıyın veya çıkarın.",
+  "causeEn": "Reels, open orders or history still reference the warehouse.",
+  "causeTr": "Makara, açık emir veya geçmiş kayıtlar depoya bağlı."
+ },
+ "DEFAULT_WAREHOUSE": {
+  "id": "RM-WH-0002",
+  "en": "Choose another default warehouse first.",
+  "tr": "Önce başka bir varsayılan depo seçin.",
+  "causeEn": "The default warehouse cannot be closed.",
+  "causeTr": "Varsayılan depo kapatılamaz."
+ },
+ "LOCATION_IN_USE": {
+  "id": "RM-LOC-0002",
+  "en": "Move the stock and sub-locations first.",
+  "tr": "Önce stoğu ve alt konumları taşıyın.",
+  "causeEn": "Reels or child locations still use the location.",
+  "causeTr": "Konumu kullanan makara veya alt konum var."
+ },
+ "LOCATION_CYCLE": {
+  "id": "RM-LOC-0003",
+  "en": "A location cannot be placed under itself.",
+  "tr": "Bir konum kendi altına yerleştirilemez.",
+  "causeEn": "The new parent is the location itself or a descendant.",
+  "causeTr": "Yeni üst konum, konumun kendisi veya alt konumu."
+ },
+ "RESERVATION_EXPIRY": {
+  "id": "RM-RES-0002",
+  "en": "Choose a future expiry time.",
+  "tr": "Gelecekte bir bitiş zamanı seçin.",
+  "causeEn": "The reservation would already be expired.",
+  "causeTr": "Rezervasyon oluşturulduğunda süresi dolmuş olacaktı."
+ },
+ "REVISION_EXISTS": {
+  "id": "RM-BOM-0004",
+  "en": "Use a new revision code.",
+  "tr": "Yeni bir revizyon kodu kullanın.",
+  "causeEn": "The BOM already contains this revision code.",
+  "causeTr": "BOM bu revizyon kodunu zaten içeriyor."
+ },
+ "LABEL_TEMPLATE": {
+  "id": "RM-LBL-0001",
+  "en": "Check the label size, target and ZPL markers.",
+  "tr": "Etiket boyutunu, hedefini ve ZPL işaretlerini kontrol edin.",
+  "causeEn": "ZPL must start with ^XA, end with ^XZ and use known fields.",
+  "causeTr": "ZPL ^XA ile başlamalı, ^XZ ile bitmeli ve bilinen alanları kullanmalı."
+ },
+ "EXPORT_FORMAT": {
+  "id": "RM-EXP-0001",
+  "en": "Choose CSV, XLSX or JSON.",
+  "tr": "CSV, XLSX veya JSON seçin.",
+  "causeEn": "The requested export format is unknown.",
+  "causeTr": "İstenen dışa aktarma biçimi tanımlı değil."
+ },
+ "EXPORT_LIMIT": {
+  "id": "RM-EXP-0002",
+  "en": "Too many rows. Ask your administrator to raise the limit.",
+  "tr": "Satır sayısı çok fazla. Yöneticiden sınırı artırmasını isteyin.",
+  "causeEn": "The result exceeds Reporting:MaximumExportRows.",
+  "causeTr": "Sonuç Reporting:MaximumExportRows değerini aşıyor."
+ },
+ "BACKUP_FAILED": {
+  "id": "RM-BKP-0002",
+  "en": "The backup failed. Check disk space and SQL Server permissions.",
+  "tr": "Yedekleme başarısız. Disk alanını ve SQL Server izinlerini kontrol edin.",
+  "causeEn": "BACKUP DATABASE or RESTORE VERIFYONLY returned an error.",
+  "causeTr": "BACKUP DATABASE veya RESTORE VERIFYONLY hata döndürdü."
+ },
+ "RESTORE_FAILED": {
+  "id": "RM-RST-0004",
+  "en": "The restore failed. Do not retry before checking the database.",
+  "tr": "Geri yükleme başarısız. Veritabanını kontrol etmeden yeniden denemeyin.",
+  "causeEn": "RESTORE DATABASE or DBCC CHECKDB failed. The safety backup is intact.",
+  "causeTr": "RESTORE DATABASE veya DBCC CHECKDB başarısız. Güvenlik yedeği duruyor."
+ },
+ "WEBHOOK_EVENT": {
+  "id": "RM-WEBHOOK-0002",
+  "en": "Select at least one known event.",
+  "tr": "Tanımlı en az bir olay seçin.",
+  "causeEn": "The event name is not published by this version.",
+  "causeTr": "Olay adı bu sürümde yayımlanmıyor."
+ },
+ "WEBHOOK_DELIVERY": {
+  "id": "RM-WEBHOOK-0003",
+  "en": "The webhook target did not accept the event.",
+  "tr": "Webhook hedefi olayı kabul etmedi.",
+  "causeEn": "Five attempts failed. The delivery list shows the last response.",
+  "causeTr": "Beş deneme başarısız oldu. Son yanıt teslimat listesinde."
+ },
+ "JOB_FAILED": {
+  "id": "RM-JOB-0001",
+  "en": "A background task failed and will be retried.",
+  "tr": "Bir arka plan görevi başarısız oldu ve yeniden denenecek.",
+  "causeEn": "Cleanup, reservation release, scheduled backup or alerts raised an error.",
+  "causeTr": "Temizlik, rezervasyon bırakma, zamanlanmış yedek veya uyarı görevi hata verdi."
+ },
+ "CLI_UNKNOWN": {
+  "id": "RM-CLI-0001",
+  "en": "Unsupported command. Run help for usage.",
+  "tr": "Desteklenmeyen komut. Kullanım için help çalıştırın.",
+  "causeEn": "The command or subcommand does not exist. Exit code 2.",
+  "causeTr": "Komut veya alt komut yok. Çıkış kodu 2."
+ },
+ "CLI_ARGUMENT": {
+  "id": "RM-CLI-0002",
+  "en": "Check the command arguments.",
+  "tr": "Komut bağımsız değişkenlerini kontrol edin.",
+  "causeEn": "A required value or confirmation is missing. Exit code 2.",
+  "causeTr": "Gerekli bir değer veya onay eksik. Çıkış kodu 2."
+ },
+ "CLI_FAILED": {
+  "id": "RM-CLI-0003",
+  "en": "The command failed. Check configuration and service availability.",
+  "tr": "Komut başarısız. Yapılandırmayı ve hizmet erişimini kontrol edin.",
+  "causeEn": "The operation returned an error. Exit code 1.",
+  "causeTr": "İşlem hata döndürdü. Çıkış kodu 1."
+ },
+ "NETWORK_ERROR": {
+  "id": "RM-NET-0001",
+  "en": "The server cannot be reached. Check your connection.",
+  "tr": "Sunucuya ulaşılamıyor. Bağlantınızı kontrol edin.",
+  "causeEn": "The browser or desktop could not open a connection.",
+  "causeTr": "Tarayıcı veya masaüstü bağlantı açamadı."
+ },
+ "REQUEST_TIMEOUT": {
+  "id": "RM-NET-0002",
+  "en": "The server did not answer in time. Check the result before retrying.",
+  "tr": "Sunucu zamanında yanıt vermedi. Yinelemeden önce sonucu kontrol edin.",
+  "causeEn": "No response within the client limit. The operation may have completed.",
+  "causeTr": "İstemci süresinde yanıt gelmedi. İşlem tamamlanmış olabilir."
+ },
+ "SERVER_URL": {
+  "id": "RM-NET-0003",
+  "en": "Enter an HTTPS address without credentials or parameters.",
+  "tr": "Kimlik bilgisi veya parametre içermeyen bir HTTPS adresi girin.",
+  "causeEn": "Plain HTTP is accepted only for this computer.",
+  "causeTr": "Düz HTTP yalnız bu bilgisayar için kabul edilir."
+ },
+ "INVALID_RESPONSE": {
+  "id": "RM-UI-0001",
+  "en": "Unexpected server response. Reload the page.",
+  "tr": "Beklenmeyen sunucu yanıtı. Sayfayı yenileyin.",
+  "causeEn": "The response is not valid ReelManager JSON.",
+  "causeTr": "Yanıt geçerli ReelManager JSON verisi değil."
+ },
+ "RENDER_FAILED": {
+  "id": "RM-UI-0002",
+  "en": "This page could not be displayed. Reload it.",
+  "tr": "Bu sayfa görüntülenemedi. Yeniden yükleyin.",
+  "causeEn": "A component raised an error while rendering.",
+  "causeTr": "Bir bileşen görüntülenirken hata verdi."
+ },
+ "BACKEND_MISSING": {
+  "id": "RM-DESK-0001",
+  "en": "The local server is not included in this package.",
+  "tr": "Bu paket yerel sunucuyu içermiyor.",
+  "causeEn": "The self-contained backend executable was not found.",
+  "causeTr": "Bağımsız sunucu dosyası bulunamadı."
+ },
+ "BACKEND_START": {
+  "id": "RM-DESK-0002",
+  "en": "The local server did not start. Check its log folder.",
+  "tr": "Yerel sunucu başlamadı. Günlük klasörünü kontrol edin.",
+  "causeEn": "The process exited or never passed its health check.",
+  "causeTr": "Süreç kapandı veya sağlık denetimini hiç geçemedi."
+ },
+ "SECURE_STORAGE": {
+  "id": "RM-DESK-0003",
+  "en": "Secure storage is unavailable. The address was not saved.",
+  "tr": "Güvenli depolama kullanılamıyor. Adres kaydedilmedi.",
+  "causeEn": "The operating system offers no encrypted key store.",
+  "causeTr": "İşletim sistemi şifreli anahtar deposu sunmuyor."
+ },
+ "IPC_BLOCKED": {
+  "id": "RM-IPC-0001",
+  "en": "The desktop request was blocked.",
+  "tr": "Masaüstü isteği engellendi.",
+  "causeEn": "A message came from an untrusted frame.",
+  "causeTr": "İleti güvenilmeyen bir çerçeveden geldi."
+ }
+}
